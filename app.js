@@ -164,7 +164,7 @@ async function ask() {
     if (!citations.every(item => validEvidence(item, book, throughChapter))) throw new Error('引用无法在允许范围内核对');
     const card = document.createElement('div');
     card.className = 'answer-card';
-    card.append(textElement('b', data.status === 'insufficient' ? '已读内容不足' : '回答'), textElement('p', data.answer));
+    card.append(textElement('b', data.status === 'insufficient' ? '暂时还不知道' : '回答'), textElement('p', data.answer));
     citations.forEach(item => card.appendChild(evidenceButton(item)));
     $('#answer').replaceChildren(card);
     const people = Array.isArray(data.people) ? data.people.filter(item =>

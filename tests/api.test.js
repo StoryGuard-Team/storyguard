@@ -56,13 +56,14 @@ test('empty reading range does not request the model', async () => {
 });
 
 test('the same question sends only permitted chapters and handles evidence appropriately', async () => {
-  mockedModel({ status: 'insufficient', answer: '已读内容尚未交代。', citations: [], people: [] }, payload => {
+  mockedModel({ status: 'insufficient', answer: '目前我们还不知道，已读的内容中暂时没有提到。', citations: [], people: [] }, payload => {
     assert.equal(payload.chapters.length, 1);
     assert.doesNotMatch(JSON.stringify(payload), /三米|沈遥/);
   });
   const first = await post(input(1));
   assert.equal(first.status, 200);
   assert.equal(first.body.status, 'insufficient');
+  assert.equal(first.body.answer, '目前我们还不知道，已读的内容中暂时没有提到。');
   assert.doesNotMatch(JSON.stringify(first.body), /三米|沈遥/);
 
   mockedModel({ status: 'answered', answer: '三米', citations: [{ chapter: 2, quote: '海水每小时退去三米' }], people: [{ name: '沈遥', description: '提到了退潮速度', chapter: 2, quote: '沈遥说：“海水每小时退去三米。”' }] }, payload => {

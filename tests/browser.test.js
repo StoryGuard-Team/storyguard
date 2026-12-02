@@ -22,7 +22,7 @@ test('reader maintains per-book boundaries and ignores obsolete responses', { sk
         return;
       }
       const result = body.throughChapter === 1
-        ? { status: 'insufficient', answer: '已读内容尚未交代。', citations: [], people: [] }
+        ? { status: 'insufficient', answer: '目前我们还不知道，已读的内容中暂时没有提到。', citations: [], people: [] }
         : { status: 'answered', answer: '三米', citations: [{ chapter: 2, quote: '海水每小时退去三米' }], people: [{ name: '沈遥', description: '人物', chapter: 2, quote: '沈遥站在雾里' }] };
       await route.fulfill({ json: result });
     });
@@ -31,7 +31,7 @@ test('reader maintains per-book boundaries and ignores obsolete responses', { sk
     await page.locator('#markRead').click();
     await page.locator('#question').fill('海水每小时退去多少米？');
     await page.locator('#ask').click();
-    await page.locator('#answer').getByText('已读内容尚未交代。').waitFor();
+    await page.locator('#answer').getByText('目前我们还不知道，已读的内容中暂时没有提到。').waitFor();
     assert.equal(requests[0].throughChapter, 1);
     assert.doesNotMatch(JSON.stringify(requests[0].chapters), /三米|沈遥/);
     await page.locator('#next').click();
