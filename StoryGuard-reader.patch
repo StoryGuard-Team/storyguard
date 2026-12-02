@@ -1,0 +1,465 @@
+diff --git a/README.md b/README.md
+index d2ee109..d330fa1 100644
+--- a/README.md
++++ b/README.md
+@@ -8,13 +8,24 @@
+ - 章节目录与阅读进度
+ - 本地阅读进度保存
+ - 阅读字号与夜间模式
+-- 基于已读内容的提问演示
++- 基于当前书籍和段落进度的已读原文检索
+ - DeepSeek 接口预留
+-- 后续可接入成员 B 的 FastAPI 和成员 A 的 AgentArts 工作流
++- FastAPI 阅读服务，AgentArts 工作流预留
+ 
+ ## 本地启动
+ 
+-需要 Node.js 18 或更高版本。
++需要 Node.js 18 或更高版本，以及 Python（联调使用 3.14）。在仓库根目录打开两个终端。
++
++第一个终端启动阅读服务。Windows PowerShell 命令如下。
++
++```powershell
++cd backend
++python -m venv .venv
++.\.venv\Scripts\python -m pip install -r requirements.txt
++.\.venv\Scripts\python -m uvicorn main:app --host 127.0.0.1 --port 8000
++```
++
++第二个终端在仓库根目录启动网页。
+ 
+ ```bash
+ npm start
+@@ -30,13 +41,15 @@ npm start
+ 
+ ## 接口约定
+ 
+-当前页面通过 `POST /api/analyze` 发送：
++页面通过 Node 同源转发到 FastAPI 的 `POST /api/reader-evidence`。在“本章已读至”中选择段落；切章时从第 1 段开始。只发送之前各章以及当前章截至所选段落的正文。后端复核章、段位置，在可见原文中按提问用词匹配度选取至多三段，缺少匹配时展示最近读到的段落。每条都标明出处。
+ 
+ ```json
+-{ "message": "用户问题" }
++{"message":"钥匙在哪里","chapter":1,"paragraph":1,"passages":[{"chapter":1,"paragraph":1,"text":"钥匙在窗台。"}]}
+ ```
+ 
+-后续可以把 `server.js` 中的演示逻辑替换为成员 B 的 FastAPI 地址，或替换为 AgentArts 工作流调用。
++阅读请求只访问本机服务。原有 `POST /api/analyze` 仍供独立的场景演示调用。Python V0.1 示例保留 `GET /allowed-content` 和 `GET /health`，示例接口的 1 至 6 章限制仅用于内置的五条测试数据。
++
++在 `backend` 目录运行 `.\.venv\Scripts\python -m unittest discover -s tests -v` 可复查进度规则。
+ 
+ ## 密钥安全
+ 
+diff --git a/app.js b/app.js
+index 8447020..f82498c 100644
+--- a/app.js
++++ b/app.js
+@@ -9,10 +9,84 @@ let chapters=[
+  {title:'\u7b2c\u516b\u7ae0\u706f\u5854\u4e4b\u5916',text:'\u96fe\u6563\u5f00\u65f6\uff0c\u6d77\u9762\u51fa\u73b0\u4e86\u4e00\u6761\u65b0\u7684\u822a\u9053\u3002'}
+ ];
+ let current=1;const $=s=>document.querySelector(s);
+-function render(){const c=chapters[current];$('#chapterTitle').textContent=c.title;$('#chapterText').innerHTML=c.text.split('\n\n').map(p=>`<p>${p}</p>`).join('');$('#chapterNumber').textContent=`${current+1} / ${chapters.length}`;$('#progressText').textContent=`\u7b2c ${current+1} / ${chapters.length} \u7ae0`;$('#progressBar').style.width=`${((current+1)/chapters.length)*100}%`;document.querySelectorAll('.chapter-item').forEach((x,i)=>x.classList.toggle('active',i===current));}
+-function rebuildNav(){const nav=$('#chapters');nav.innerHTML='';chapters.forEach((c,i)=>{const b=document.createElement('button');b.className='chapter-item';b.innerHTML=`<span>${String(i+1).padStart(2,'0')}</span>${c.title}`;b.onclick=()=>{current=i;render()};nav.appendChild(b)});}
+-function answer(q){const text=q.includes('\u53d1\u751f')?'\u672c\u7ae0\u4e3b\u8981\u63cf\u5199\u987e\u821f\u53d1\u73b0\u6f6e\u6c50\u7ebf\u5f02\u5e38\uff0c\u5e76\u4e0e\u6c88\u9065\u76f8\u9047\u3002':q.includes('\u4eba\u7269')?'\u76ee\u524d\u5df2\u51fa\u73b0\u987e\u821f\u548c\u6c88\u9065\u3002\u987e\u821f\u8d1f\u8d23\u706f\u5854\u7ef4\u62a4\uff0c\u6c88\u9065\u4ece\u4e8b\u6d77\u6d0b\u7814\u7a76\u3002':'\u6839\u636e\u5f53\u524d\u5df2\u8bfb\u5185\u5bb9\uff0c\u987e\u821f\u6b63\u5728\u8c03\u67e5\u6d77\u6c34\u5f02\u5e38\u3002';$('#answer').innerHTML=`<div class="answer-card"><b>\u57fa\u4e8e\u5df2\u8bfb\u5185\u5bb9</b><p>${text}</p><small>\u5f15\u7528\uff1a\u5f53\u524d\u7ae0\u8282 \u00b7 \u672a\u89e6\u53ca\u540e\u7eed\u7ae0\u8282</small></div>`;}
++let requestVersion = 0;
++let importedBook = false;
++
++function paragraphs(chapter) {
++  return chapter.text.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
++}
++
++function resetAnswer() {
++  requestVersion++;
++  $('#answer').textContent = '';
++  // 内置人物卡只适用于示例书，两位角色都出现后再显示。
++  $('.people').hidden = importedBook || current < 1 ||
++    (current === 1 && Number($('#paragraphLimit').value) < 2);
++}
++
++function render() {
++  const chapter = chapters[current];
++  const parts = paragraphs(chapter);
++  $('#chapterTitle').textContent = chapter.title;
++  $('#chapterText').replaceChildren();
++  $('#paragraphLimit').replaceChildren();
++  parts.forEach((text, i) => {
++    const p = document.createElement('p');
++    p.textContent = text;
++    $('#chapterText').append(p);
++    $('#paragraphLimit').add(new Option('第 ' + (i + 1) + ' 段', String(i + 1)));
++  });
++  $('#chapterNumber').textContent = (current + 1) + ' / ' + chapters.length;
++  $('#progressText').textContent = '第 ' + (current + 1) + ' / ' + chapters.length + ' 章';
++  $('#progressBar').style.width = ((current + 1) / chapters.length * 100) + '%';
++  document.querySelectorAll('.chapter-item').forEach((x, i) => x.classList.toggle('active', i === current));
++  resetAnswer();
++}
++
++function rebuildNav() {
++  const nav = $('#chapters');
++  nav.replaceChildren();
++  chapters.forEach((c, i) => {
++    const button = document.createElement('button');
++    button.className = 'chapter-item';
++    const number = document.createElement('span');
++    number.textContent = String(i + 1).padStart(2, '0');
++    button.append(number, c.title);
++    button.onclick = () => { current = i; saveProgress(); render(); };
++    nav.append(button);
++  });
++}
++
++async function answer(message) {
++  const version = ++requestVersion;
++  const paragraph = Number($('#paragraphLimit').value);
++  const passages = chapters.slice(0, current + 1).flatMap((chapter, i) => {
++    const parts = paragraphs(chapter);
++    return (i === current ? parts.slice(0, paragraph) : parts)
++      .map((text, j) => ({ chapter: i + 1, paragraph: j + 1, text }));
++  });
++  const panel = $('#answer');
++  panel.textContent = '正在查找已读原文…';
++  try {
++    const response = await fetch('/api/reader-evidence', {
++      method: 'POST', headers: { 'Content-Type': 'application/json' },
++      body: JSON.stringify({ message, chapter: current + 1, paragraph, passages })
++    });
++    const data = await response.json();
++    if (version !== requestVersion) return;
++    if (!response.ok) throw new Error(data.error || '查询失败，请检查阅读进度和提问长度。');
++    panel.textContent = data.label;
++    for (const p of data.excerpts) {
++      const quote = document.createElement('p');
++      quote.textContent = '第 ' + p.chapter + ' 章第 ' + p.paragraph + ' 段 · ' + p.text;
++      panel.append(quote);
++    }
++  } catch (error) {
++    if (version === requestVersion) panel.textContent = error.message;
++  }
++}
++$('#paragraphLimit').onchange = resetAnswer;
+ async function readBook(file){if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){if(!window.pdfjsLib)await loadPdfJs();const bytes=await file.arrayBuffer();const pdf=await pdfjsLib.getDocument({data:bytes}).promise;let out=[];for(let i=1;i<=pdf.numPages;i++){const page=await pdf.getPage(i);const content=await page.getTextContent();out.push(content.items.map(x=>x.str).join(' '));}return out.join('\n\n');}return file.text();}
+ function loadPdfJs(){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';resolve();};s.onerror=()=>reject(new Error('\u65e0\u6cd5\u52a0\u8f7d PDF \u89e3\u6790\u7ec4\u4ef6'));document.head.appendChild(s);});}
+ function splitChapters(text,name){const clean=text.replace(/\r/g,'').replace(/[ \t]+\n/g,'\n').trim();const matches=[...clean.matchAll(/(?:^|\n)\s*((?:\u7b2c\s*[0-9\u4e00-\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341\u767e\u5343]+\u7ae0|Chapter\s+\d+)[^\n]*)/gi)];if(!matches.length)return[{title:name.replace(/\.(txt|pdf)$/i,''),text:clean}];return matches.map((m,i)=>({title:m[1].trim(),text:clean.slice(m.index+m[0].length,i+1<matches.length?matches[i+1].index:clean.length).trim()})).filter(x=>x.text);}
+-document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>answer(b.dataset.q));$('#ask').onclick=()=>{const q=$('#question').value.trim();if(q)answer(q)};function saveProgress(){localStorage.setItem('storyguard-progress',String(current))}$('#prev').onclick=()=>{if(current>0){current--;saveProgress();render();}};$('#next').onclick=()=>{if(current<chapters.length-1){current++;saveProgress();render();}};$('#importBtn').onclick=()=>$('#fileInput').click();$('#fileInput').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{chapters=splitChapters(await readBook(file),file.name);current=0;rebuildNav();render();document.querySelector('.sidebar h1').textContent=file.name.replace(/\.(txt|pdf)$/i,'');document.querySelector('.author').textContent=`\u672c\u5730\u5bfc\u5165 \u00b7 ${file.type==='application/pdf'?'PDF':'TXT'}`;}catch(err){alert(`\u5bfc\u5165\u5931\u8d25\uff1a${err.message}`);}e.target.value='';};const saved=Number(localStorage.getItem('storyguard-progress'));if(Number.isInteger(saved)&&saved>=0&&saved<chapters.length)current=saved;const tools=document.querySelectorAll('.reader-tools .tool');if(tools[0])tools[0].onclick=()=>document.documentElement.style.setProperty('--reader-size','16px');if(tools[1])tools[1].onclick=()=>document.documentElement.style.setProperty('--reader-size','21px');if(tools[2])tools[2].onclick=()=>document.body.classList.toggle('night');rebuildNav();render();
++document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>answer(b.dataset.q));$('#ask').onclick=()=>{const q=$('#question').value.trim();if(q)answer(q)};function saveProgress(){if(importedBook)return;localStorage.setItem('storyguard-progress',String(current))}$('#prev').onclick=()=>{if(current>0){current--;saveProgress();render();}};$('#next').onclick=()=>{if(current<chapters.length-1){current++;saveProgress();render();}};$('#importBtn').onclick=()=>$('#fileInput').click();$('#fileInput').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const parsed=splitChapters(await readBook(file),file.name);if(!parsed.length || !parsed[0].text)throw new Error('文件没有可阅读的正文');chapters=parsed;importedBook=true;current=0;rebuildNav();render();document.querySelector('.sidebar h1').textContent=file.name.replace(/\.(txt|pdf)$/i,'');document.querySelector('.author').textContent=`\u672c\u5730\u5bfc\u5165 \u00b7 ${file.type==='application/pdf'?'PDF':'TXT'}`;}catch(err){alert(`\u5bfc\u5165\u5931\u8d25\uff1a${err.message}`);}e.target.value='';};const saved=Number(localStorage.getItem('storyguard-progress'));if(Number.isInteger(saved)&&saved>=0&&saved<chapters.length)current=saved;const tools=document.querySelectorAll('.reader-tools .tool');if(tools[0])tools[0].onclick=()=>document.documentElement.style.setProperty('--reader-size','16px');if(tools[1])tools[1].onclick=()=>document.documentElement.style.setProperty('--reader-size','21px');if(tools[2])tools[2].onclick=()=>document.body.classList.toggle('night');rebuildNav();render();
+diff --git a/backend/.gitignore b/backend/.gitignore
+new file mode 100644
+index 0000000..34a2aef
+--- /dev/null
++++ b/backend/.gitignore
+@@ -0,0 +1,10 @@
++.venv/
++venv/
++__pycache__/
++*.py[cod]
++.pytest_cache/
++.env
++.env.*
++!.env.example
++.idea/
++.vscode/
+diff --git a/backend/README.md b/backend/README.md
+new file mode 100644
+index 0000000..0f56073
+--- /dev/null
++++ b/backend/README.md
+@@ -0,0 +1,33 @@
++# StoryGuard V0.1
++
++StoryGuard 根据读者提供的章节和段落筛选小说正文。这个 FastAPI 原型内置 5 条示例段落，按原顺序返回之前章节的全部内容，以及当前章截至指定段落的内容。
++
++## 本地启动
++
++在项目根目录打开 PowerShell。验证环境使用 Python 3.14.7。
++
++```powershell
++python -m venv .venv
++.\.venv\Scripts\python -m pip install -r requirements.txt
++.\.venv\Scripts\python -m uvicorn main:app
++```
++
++在 macOS 或 Linux 上可用 `python3 -m venv .venv` 创建环境，后续命令中的解释器路径换成 `.venv/bin/python`。启动后打开 [交互式接口文档](http://127.0.0.1:8000/docs) 即可试用。
++
++## 接口
++
++| GET 路径 | 用途 |
++| --- | --- |
++| `/` | 返回服务启动消息 |
++| `/health` | 服务可响应时返回 HTTP 200 和 `{"status":"ok"}` |
++| `/allowed-content` | 接收必填整数参数 `chapter`（1 至 6）和 `paragraph`（至少 1），返回阅读进度、段落数和正文列表 |
++
++打开 [第 4 章第 1 段的查询示例](http://127.0.0.1:8000/allowed-content?chapter=4&paragraph=1)。响应中 `current_chapter` 为 4，`current_paragraph` 为 1，`count` 为 3。`content` 依次包含第 1、2、4 章的第 1 段。缺少必填参数或参数超出范围时，接口返回 HTTP 422。
++
++## 运行测试
++
++```powershell
++.\.venv\Scripts\python -m unittest discover -s tests -v
++```
++
++测试覆盖进度边界、筛选顺序、返回字段和健康检查。打包验证记录见[开发日志](docs/dev-log/2026-12-02.md)。
+diff --git a/backend/docs/dev-log/2026-12-02.md b/backend/docs/dev-log/2026-12-02.md
+new file mode 100644
+index 0000000..b1a3f49
+--- /dev/null
++++ b/backend/docs/dev-log/2026-12-02.md
+@@ -0,0 +1,18 @@
++# StoryGuard 开发日志 · 2026-12-02
++
++## 原型功能
++
++上传的 `main.py` 用列表和字典保存 5 条小说段落。`is_allowed()` 比较章号，同章时再比较段号，包含读者当前所在段。`filter_novel()` 逐条调用这个判断，按列表顺序收集可见内容。
++
++原型提供首页和 `GET /allowed-content`。调用方通过查询参数提供阅读进度。章节范围为 1 至 6，段号从 1 起，响应包含进度、数量和正文。原对话中讨论的数据库、语义检索和 AI 问答属于后续计划。
++
++## 本次打包
++
++在原文件末尾追加 `GET /health`。新增运行依赖、Git 忽略规则、启动与查询说明，以及 7 项标准库单元测试。
++
++## 验证记录
++
++- 在 Windows 和 Python 3.14.7 下，检查原始附件的全部字节与新文件开头一致，编译应用和测试文件成功。
++- 运行 `python -m unittest discover -s tests -v`，7 项通过。
++- 通过 Uvicorn 启动服务，首页、健康检查和四组有效进度查询均返回 HTTP 200。进度依次为第 1 章第 1 段、第 4 章第 1 段、第 4 章第 2 段和第 6 章第 1 段，返回数量依次为 1、3、4、5。
++- 通过 HTTP 检查缺少章节、缺少段号、章节为 0、章节为 7、段号为 0、章节为非数值这六种输入，均返回 422。
+diff --git a/backend/main.py b/backend/main.py
+new file mode 100644
+index 0000000..cf13d12
+--- /dev/null
++++ b/backend/main.py
+@@ -0,0 +1,134 @@
++
++from fastapi import FastAPI, Query
++from pydantic import BaseModel, Field
++
++# 创建FastAPI应用
++app = FastAPI(title="StoryGuard API")
++
++# 小说测试数据
++novel = [
++    {
++        "chapter": 1,
++        "paragraph": 1,
++        "text": "林舟走进教室。"
++    },
++    {
++        "chapter": 2,
++        "paragraph": 1,
++        "text": "林舟看见姐姐将钥匙放进抽屉。"
++    },
++    {
++        "chapter": 4,
++        "paragraph": 1,
++        "text": "林舟发现钥匙不见了。"
++    },
++    {
++        "chapter": 4,
++        "paragraph": 2,
++        "text": "他发现桌上有一张纸条。"
++    },
++    {
++        "chapter": 6,
++        "paragraph": 1,
++        "text": "陈雨承认自己拿走了钥匙。"
++    }
++]
++
++
++# 判断段落是否可以访问
++def is_allowed(chapter, paragraph,
++               current_chapter, current_paragraph):
++
++    if chapter < current_chapter:
++        return True
++
++    elif chapter == current_chapter:
++        return paragraph <= current_paragraph
++
++    else:
++        return False
++
++
++# 筛选小说内容
++def filter_novel(current_chapter, current_paragraph, passages=None):
++
++    allowed = []
++
++    for item in novel if passages is None else passages:
++
++        if is_allowed(
++            item["chapter"],
++            item["paragraph"],
++            current_chapter,
++            current_paragraph
++        ):
++            allowed.append(item)
++
++    return allowed
++
++
++# 首页接口
++@app.get("/")
++def home():
++    return {
++        "message": "StoryGuard 后端启动成功"
++    }
++
++
++# 小说权限检索接口
++@app.get("/allowed-content")
++def get_allowed_content(
++    chapter: int = Query(ge=1, le=6),
++    paragraph: int = Query(ge=1)
++):
++
++    result = filter_novel(chapter, paragraph)
++
++    return {
++        "current_chapter": chapter,
++        "current_paragraph": paragraph,
++        "count": len(result),
++        "content": result
++    }
++
++
++# 健康检查供客户端确认服务能够响应请求。
++@app.get("/health")
++def health():
++    return {"status": "ok"}
++
++
++class Passage(BaseModel):
++    chapter: int = Field(ge=1)
++    paragraph: int = Field(ge=1)
++    text: str = Field(min_length=1)
++
++
++class ReaderQuery(BaseModel):
++    message: str = Field(min_length=1, max_length=2000)
++    chapter: int = Field(ge=1)
++    paragraph: int = Field(ge=1)
++    passages: list[Passage]
++
++
++@app.post("/api/reader-evidence")
++def reader_evidence(query: ReaderQuery):
++    """先按阅读进度过滤，再从可见段落中找原文。"""
++    visible = filter_novel(query.chapter, query.paragraph,
++                           (p.model_dump() for p in query.passages))
++    question = query.message.strip().casefold()
++    terms = {question[i:i + 2] for i in range(len(question) - 1)
++             if question[i:i + 2].isalnum()}
++
++    def relevance(passage):
++        body = passage["text"].casefold()
++        return sum(term in body for term in terms)
++
++    matches = [p for p in visible if relevance(p)]
++    if matches:
++        excerpts = sorted(matches, key=relevance, reverse=True)[:3]
++        label = "与提问用词匹配的已读原文"
++    else:
++        excerpts = visible[-3:]
++        label = "最近读到的原文"
++    return {"label": label, "excerpts": excerpts}
+diff --git a/backend/requirements.txt b/backend/requirements.txt
+new file mode 100644
+index 0000000..a085be1
+--- /dev/null
++++ b/backend/requirements.txt
+@@ -0,0 +1,2 @@
++fastapi==0.165.0
++uvicorn==0.55.0
+diff --git a/backend/tests/test_main.py b/backend/tests/test_main.py
+new file mode 100644
+index 0000000..6ad5983
+--- /dev/null
++++ b/backend/tests/test_main.py
+@@ -0,0 +1,46 @@
++import unittest
++
++from main import filter_novel, get_allowed_content, health, is_allowed
++from main import ReaderQuery, reader_evidence
++
++
++class StoryGuardTests(unittest.TestCase):
++    def test_earlier_chapter_is_visible(self):
++        self.assertTrue(is_allowed(2, 9, 4, 1))
++
++    def test_current_paragraph_is_included(self):
++        self.assertTrue(is_allowed(4, 1, 4, 1))
++
++    def test_later_paragraph_is_hidden(self):
++        self.assertFalse(is_allowed(4, 2, 4, 1))
++
++    def test_later_chapter_is_hidden(self):
++        self.assertFalse(is_allowed(6, 1, 4, 2))
++
++    def test_filter_preserves_reading_order(self):
++        result = filter_novel(4, 1)
++        self.assertEqual([(p["chapter"], p["paragraph"]) for p in result],
++                         [(1, 1), (2, 1), (4, 1)])
++
++    def test_response_at_first_paragraph(self):
++        self.assertEqual(get_allowed_content(1, 1), {
++            "current_chapter": 1,
++            "current_paragraph": 1,
++            "count": 1,
++            "content": [{"chapter": 1, "paragraph": 1, "text": "林舟走进教室。"}],
++        })
++
++    def test_health(self):
++        self.assertEqual(health(), {"status": "ok"})
++
++    def test_reader_filters_before_matching(self):
++        query = ReaderQuery(message="钥匙", chapter=8, paragraph=1, passages=[
++            {"chapter": 8, "paragraph": 1, "text": "钥匙在桌上"},
++            {"chapter": 8, "paragraph": 2, "text": "钥匙被拿走"},
++            {"chapter": 9, "paragraph": 1, "text": "钥匙被找回"},
++        ])
++        self.assertEqual(reader_evidence(query)["excerpts"], [query.passages[0].model_dump()])
++
++    def test_empty_book_has_no_demo_content(self):
++        query = ReaderQuery(message="谁", chapter=1, paragraph=1, passages=[])
++        self.assertEqual(reader_evidence(query)["excerpts"], [])
+diff --git a/index.html b/index.html
+index da23a49..8c0c41b 100644
+--- a/index.html
++++ b/index.html
+@@ -2,4 +2,4 @@
+ <header class="top"><div class="brand"><span class="logo">SG</span><span>StoryGuard</span><small>小说阅读助手</small></div><div class="top-actions"><span class="sync"><i></i> 本地演示数据</span><button id="importBtn" class="ghost">导入 TXT / PDF</button><input id="fileInput" type="file" accept=".txt,.pdf,text/plain,application/pdf" hidden><button class="avatar">A</button></div></header>
+ <main class="app"><aside class="sidebar"><div class="book-cover"><span>雾中<br>灯塔</span><small>THE LIGHTHOUSE<br>IN THE FOG</small></div><h1>雾中灯塔</h1><p class="author">林间客 · 科幻悬疑</p><div class="progress-label"><span>阅读进度</span><b id="progressText">第 2 / 8 章</b></div><div class="bar"><span id="progressBar"></span></div><nav id="chapters"></nav><button class="add">＋ 添加章节</button></aside>
+ <section class="reader"><div class="reader-head"><div><span class="eyebrow">正在阅读</span><h2 id="chapterTitle">第二章　潮汐线</h2></div><div class="reader-tools"><button class="tool active">Aa</button><button class="tool">☼</button><button class="tool">⋯</button></div></div><article id="chapterText" class="chapter"></article><div class="reader-foot"><button id="prev">← 上一章</button><span id="chapterNumber">2 / 8</span><button id="next">下一章 →</button></div></section>
+-<aside class="assistant"><div class="assistant-head"><div><span class="eyebrow">StoryGuard</span><h2>阅读助手</h2></div><span class="safe">不剧透</span></div><div class="notice"><b>当前保护范围</b><span>仅回答已读内容，不触及后续章节</span></div><div class="question-box"><textarea id="question" placeholder="问问当前章节，例如：顾舟为什么回到灯塔？"></textarea><button id="ask">基于已读内容提问 <span>↗</span></button></div><div id="answer" class="answer"><div class="answer-placeholder">你可以问我：<br><button data-q="这一章发生了什么？">这一章发生了什么？</button><button data-q="目前有哪些重要人物？">目前有哪些重要人物？</button></div></div><div class="people"><div class="subhead"><b>人物关系</b><button>查看全部</button></div><div class="person"><span class="face blue">顾</span><div><b>顾舟</b><small>灯塔维修员 · 主角</small></div><em>主角</em></div><div class="person"><span class="face gold">沈</span><div><b>沈遥</b><small>海洋研究员</small></div><em>已出现</em></div></div></aside></main><footer>StoryGuard v0.2 · 阅读进度和回答范围由本地演示数据驱动 · AgentArts / FastAPI 接口预留</footer><script src="/app.js"></script></body></html>
++<aside class="assistant"><div class="assistant-head"><div><span class="eyebrow">StoryGuard</span><h2>阅读助手</h2></div><span class="safe">不剧透</span></div><div class="notice"><b>当前保护范围</b><span>仅回答已读内容，不触及后续章节</span></div><div class="question-box"><label>本章已读至 <select id="paragraphLimit"></select></label><textarea maxlength="2000" id="question" placeholder="问问当前章节，例如：顾舟为什么回到灯塔？"></textarea><button id="ask">基于已读内容提问 <span>↗</span></button></div><div class="answer"><div class="answer-placeholder">你可以问我：<br><button data-q="这一章发生了什么？">这一章发生了什么？</button><button data-q="目前有哪些重要人物？">目前有哪些重要人物？</button></div><div id="answer" aria-live="polite"></div></div><div class="people"><div class="subhead"><b>人物关系</b><button>查看全部</button></div><div class="person"><span class="face blue">顾</span><div><b>顾舟</b><small>灯塔维修员 · 主角</small></div><em>主角</em></div><div class="person"><span class="face gold">沈</span><div><b>沈遥</b><small>海洋研究员</small></div><em>已出现</em></div></div></aside></main><footer>StoryGuard v0.2 · 阅读进度和回答范围由本地演示数据驱动 · FastAPI 已读原文检索</footer><script src="/app.js"></script></body></html>
+diff --git a/server.js b/server.js
+index cefaa57..7606e40 100644
+--- a/server.js
++++ b/server.js
+@@ -42,6 +42,18 @@ async function callDeepSeek(message) {
+ }
+ 
+ const server = http.createServer(async (req, res) => {
++  if (req.method === 'POST' && req.url === '/api/reader-evidence') {
++    try {
++      const response = await fetch('http://127.0.0.1:8000/api/reader-evidence', {
++        method: 'POST', headers: { 'Content-Type': 'application/json' },
++        body: req, duplex: 'half', signal: AbortSignal.timeout(15000)
++      });
++      return send(res, response.status, 'application/json; charset=utf-8', await response.text());
++    } catch {
++      return send(res, 503, 'application/json; charset=utf-8',
++        JSON.stringify({ error: '请先按 README 启动本机 FastAPI 阅读服务。' }));
++    }
++  }
+   if (req.method === 'POST' && req.url === '/api/analyze') {
+     let body = '';
+     req.on('data', chunk => { body += chunk; });
+@@ -59,6 +71,8 @@ const server = http.createServer(async (req, res) => {
+   }
+ 
+   const requested = req.url === '/' ? '/index.html' : req.url;
++  if (!['/index.html', '/styles.css', '/app.js'].includes(requested))
++    return send(res, 404, 'text/plain; charset=utf-8', 'Not found');
+   const file = path.join(root, requested.replace(/^\/+/, ''));
+   if (!file.startsWith(root) || !fs.existsSync(file)) return send(res, 404, 'text/plain; charset=utf-8', 'Not found');
+   const ext = path.extname(file);
