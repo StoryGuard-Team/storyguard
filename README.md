@@ -24,9 +24,8 @@ storyguard/
 ├─ package.json     # 启动脚本
 ├─ .env.example     # 环境变量模板，不含真实密钥
 ├─ .gitignore       # 本地配置和依赖忽略规则
-├─ docs/
-│  ├─ ARCHITECTURE.md   # 模块边界与后续接入方案
-│  └─ CONTRIBUTING.md   # 团队协作约定
+├─ ARCHITECTURE.md  # 模块边界与后续接入方案
+├─ CONTRIBUTING.md  # 团队协作约定
 └─ README.md
 ```
 
@@ -74,7 +73,7 @@ Content-Type: application/json
 - 成员 B：小说解析、章节切分、RAG、阅读进度约束、防剧透算法、FastAPI
 - 成员 C：阅读界面、进度管理、人物关系展示、测试数据与实验报告
 
-详细协作流程和架构边界见 [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md) 与 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。
+详细协作流程和架构边界见 [`CONTRIBUTING.md`](CONTRIBUTING.md) 与 [`ARCHITECTURE.md`](ARCHITECTURE.md)。
 
 ## 安全提醒
 
