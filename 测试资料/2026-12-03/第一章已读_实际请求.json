@@ -1,0 +1,11 @@
+{
+  "bookId": "sample-lighthouse",
+  "throughChapter": 1,
+  "message": "海水每小时退去多少米？",
+  "chapters": [
+    {
+      "title": "第一章回声",
+      "text": "凌晨四点十七分，雾从海面漫上来。顾舟在灯塔的值班记录里发现了一行陌生的字：潮汐线正在后退。"
+    }
+  ]
+}
