@@ -60,7 +60,7 @@ def main():
     }
     req = signer.HttpRequest('POST', url, headers, body)
     sig.Sign(req)
-    request = Request(f'{req.scheme}://{req.host}{req.uri}', data=req.body.encode('utf-8'), headers=req.headers, method=req.method)
+    request = Request(f'{req.scheme}://{req.host}{req.uri}', data=req.body, headers=req.headers, method=req.method)
     with urlopen(request, timeout=60) as response:
         answer = collect_answer(response.read().decode('utf-8'))
     json.dump({'answer': answer}, sys.stdout, ensure_ascii=False)

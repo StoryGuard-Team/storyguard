@@ -27,7 +27,7 @@ npm start
 
 本地服务可用 `MODEL_PROVIDER=agentarts` 调用已部署的智能体。服务会先按阅读进度筛选原文，再将最多三处匹配片段和问题送给 AgentArts；证据不足时不会调用模型。此功能需要华为云官方 API 网关 Python 签名 SDK（`apig_sdk`）、Python，以及仅保存在本机环境变量中的 IAM AK/SK。请按[华为云 IAM 调用文档](https://support.huaweicloud.com/api-agentarts/agentarts_07_0052.html)安装 SDK 并配置凭据，不要将 AK/SK 写进仓库或发到聊天中。
 
-Windows 上可在仓库目录运行 `powershell -ExecutionPolicy Bypass -File .\start-agentarts.ps1`。脚本已填入当前发布的 AgentArts API 地址，并会在终端隐蔽输入 IAM AK/SK；密钥只在该服务进程运行期间存在于本机环境变量，不会写进仓库。当前实例采用 IAM 入站认证，不能直接使用 DeepSeek API Key 作为调用凭据。首次运行前须确保 Python 可用，并将官方签名 SDK 放在 `.vendor/python/ApiGateway-python-sdk-2.0.7/`；模型调用可能产生费用。
+Windows 上可在仓库目录运行 `powershell -ExecutionPolicy Bypass -File .\start-agentarts.ps1`。脚本已填入当前发布的 AgentArts API 地址；若本机 `Downloads/credentials (1).csv` 存在，会读取其中的 IAM AK/SK，否则在终端隐蔽输入。密钥不会写进仓库。当前实例采用 IAM 入站认证，不能直接使用 DeepSeek API Key 作为调用凭据。首次运行前须确保 Python 可用，并将官方签名 SDK 放在 `.vendor/python/ApiGateway-python-sdk-2.0.7/`；模型调用可能产生费用。
 
 当前尚未提供可公开访问的阅读检索服务，因此 AgentArts 内的插件/工作流还不能反向调用本地电脑；现阶段是阅读器调用 AgentArts。模型输出仍需进一步做逐条事实核验，不能把提示词约束视为防剧透的绝对保证。
 
