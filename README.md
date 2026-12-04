@@ -1,80 +1,58 @@
 # StoryGuard
 
-StoryGuard 是一个面向小说阅读的防剧透助手原型。读者可以导入 TXT 或 PDF 小说，在章节阅读界面中管理进度，并基于已读内容提问。
+StoryGuard 是按阅读进度检索小说原文的防剧透阅读器。读者可导入 TXT 或 PDF、切换章节、提问，并点击证据返回原文。当前仓库的主页面以本地 Node 服务运行；华为 AgentArts 中另有同名智能体，已配置并发布 DeepSeekChat 模型服务。
 
-当前版本是本地网页原型，模型接口暂时预留为 DeepSeek；后续可以接入成员 B 的 FastAPI/RAG 服务，以及成员 A 的 AgentArts 工作流。
+## 快速运行
 
-## 当前功能
-
-- 导入 TXT 与 PDF 小说
-- 自动生成章节目录
-- 章节切换与本地阅读进度保存
-- 字号调节、夜间模式与阅读界面布局
-- 仅基于当前已读内容的提问演示
-- DeepSeek、FastAPI、AgentArts 接口预留
-
-## 项目结构
-
-```text
-storyguard/
-├─ index.html       # 阅读界面
-├─ styles.css       # 页面样式与主题
-├─ app.js           # 文件导入、章节、进度和交互逻辑
-├─ server.js        # 本地静态服务器与 /api/analyze 演示接口
-├─ package.json     # 启动脚本
-├─ .env.example     # 环境变量模板，不含真实密钥
-├─ .gitignore       # 本地配置和依赖忽略规则
-├─ ARCHITECTURE.md  # 模块边界与后续接入方案
-├─ CONTRIBUTING.md  # 团队协作约定
-└─ README.md
-```
-
-## 本地运行
-
-需要 Node.js 18 或更高版本。
+需要 Node.js 18 或更新版本。
 
 ```bash
 npm start
 ```
 
-然后打开 <http://localhost:3000>。
+打开 <http://localhost:3000>。默认运行**证据检索模式**，不需要密钥。它返回匹配的已读原文与位置，不自动判断人物动机或剧情结论。
 
-## 环境变量
+如需本地 DeepSeek 回答，在终端设置 `MODEL_PROVIDER=deepseek` 和 `DEEPSEEK_API_KEY` 后启动。DeepSeek 只会收到检索出的已读片段；模型调用可能产生费用。不要把密钥写入仓库或网页。
 
-如果需要接入 DeepSeek，请复制 `.env.example` 为本地 `.env`，或在系统环境变量中配置：
+## 已实现
 
-```text
-DEEPSEEK_API_KEY=你的本地密钥
-PORT=3000
-```
+- TXT/PDF 导入与章节切分。PDF 解析依赖浏览器从 CDN 加载 pdf.js。
+- 阅读章节进度按书籍内容分别保存在浏览器本地。导入的全文不会持久保存，重新打开页面需再次导入。
+- `/api/analyze` 在检索前按章节和可选段落上限过滤；没有匹配证据时明确说明无法确认。
+- 问答结果展示原文证据，并可点击跳回章节段落。
+- 演示书籍的人物列表只展示已读正文中出现的人名；导入书籍暂不做通用人物关系抽取。
+- AgentArts 的 StoryGuard 智能体已使用 `DeepSeekChat`，版本 `v20261204102342` 已部署并发布 API。
 
-当前原型不会把密钥发送到前端。真实密钥只能保存在本机环境或 GitHub Actions Secrets 中，禁止提交到仓库、截图或粘贴到聊天中。
+## 接入 AgentArts
 
-## 接口约定
+本地服务可用 `MODEL_PROVIDER=agentarts` 调用已部署的智能体。服务会先按阅读进度筛选原文，再将最多三处匹配片段和问题送给 AgentArts；证据不足时不会调用模型。此功能需要华为云官方 API 网关 Python 签名 SDK（`apig_sdk`）、Python，以及仅保存在本机环境变量中的 IAM AK/SK。请按[华为云 IAM 调用文档](https://support.huaweicloud.com/api-agentarts/agentarts_07_0052.html)安装 SDK 并配置凭据，不要将 AK/SK 写进仓库或发到聊天中。
 
-前端通过以下接口向本地服务提问：
+在启动本地服务的终端设置 `MODEL_PROVIDER=agentarts`、`AGENTARTS_API_URL`、`HUAWEICLOUD_SDK_AK`、`HUAWEICLOUD_SDK_SK`，并确保 Python 能导入 `apig_sdk`。签名 SDK 可以放在 `.vendor/python/ApiGateway-python-sdk-2.0.7/`。`AGENTARTS_API_URL` 填 AgentArts「渠道管理 → 查看API」中的调用路径。该实例采用 IAM 入站认证，不能直接使用 DeepSeek API Key 作为调用凭据。模型调用可能产生费用。
 
-```http
-POST /api/analyze
-Content-Type: application/json
-```
+当前尚未提供可公开访问的阅读检索服务，因此 AgentArts 内的插件/工作流还不能反向调用本地电脑；现阶段是阅读器调用 AgentArts。模型输出仍需进一步做逐条事实核验，不能把提示词约束视为防剧透的绝对保证。
 
-请求体：
+## 接口
+
+`POST /api/analyze`
 
 ```json
-{ "message": "用户问题" }
+{
+  "message": "林舟见过钥匙吗？",
+  "max_read_chapter": 1,
+  "max_read_paragraph": 2,
+  "chapters": [
+    { "title": "第一章", "text": "林舟看见姐姐把钥匙放进抽屉。" },
+    { "title": "第二章", "text": "陈雨拿走了钥匙。" }
+  ]
+}
 ```
 
-目前 `server.js` 提供演示回答。后续可以将其替换为成员 B 的 FastAPI 地址，或改为调用 AgentArts 工作流。
+接口返回 `answer`、`evidence`、`status` 和 `mode`。`evidence` 中包含 `chapter`、`paragraph`、`title` 和 `text`。服务端始终先过滤阅读进度，再把片段交给模型。浏览器提交的进度仍由用户控制，因此此版本适合个人阅读与演示；多人账户的进度校验需要服务端持久化。
 
-## 团队分工
+## 结构与协作
 
-- 成员 A：AgentArts 智能体、工作流、提示词、工具与接口联调
-- 成员 B：小说解析、章节切分、RAG、阅读进度约束、防剧透算法、FastAPI
-- 成员 C：阅读界面、进度管理、人物关系展示、测试数据与实验报告
+- 根目录 `app.js`、`analysis.js`、`server.js` 是当前可运行的阅读器主线。
+- `storyguard/backend/` 是成员 B 的独立 FastAPI 原型，已有段落权限过滤与测试，尚未接入主页。
+- `docs/` 与根目录原有文档记录团队分工和早期方案。
 
-详细协作流程和架构边界见 [`CONTRIBUTING.md`](CONTRIBUTING.md) 与 [`ARCHITECTURE.md`](ARCHITECTURE.md)。
-
-## 安全提醒
-
-本仓库是公开仓库。不要提交真实 API 密钥、个人隐私、未授权的小说全文或其他敏感资料。发现密钥泄露时，应立即在服务商后台撤销并重新生成。
+运行 `npm test` 检查阅读进度与证据边界。后续任务包括：AgentArts 工具调用已读检索服务、服务端保存阅读进度、真实人物关系、完整实验数据和部署联调。
