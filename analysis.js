@@ -1,4 +1,4 @@
-const STOP = new Set(['什么','怎么','为什么','是否','有没有','目前','已经','这个','那个','可以','请问','一下','关于','内容','章节']);
+const STOP = new Set(['what', 'why', 'how', 'when', 'where', 'chapter', 'about', 'the', 'is', 'are', 'was', 'were', 'who', 'did', 'does']);
 
 function tokenize(text) {
   const words = String(text).toLowerCase().match(/[\p{Script=Han}]{2,}|[a-z0-9]{2,}/gu) || [];
@@ -17,32 +17,33 @@ function tokenize(text) {
 }
 
 function visiblePassages(chapters, maxReadChapter, maxReadParagraph) {
-  if (!Number.isInteger(maxReadChapter) || maxReadChapter < 1 || maxReadChapter > chapters.length) throw new Error('阅读进度无效');
+  if (!Number.isInteger(maxReadChapter) || maxReadChapter < 1 || maxReadChapter > chapters.length) throw new Error('Invalid reading progress');
   const passages = [];
   for (let i = 0; i < maxReadChapter; i++) {
     const chapter = chapters[i];
-    if (!chapter || typeof chapter.text !== 'string') throw new Error('章节内容无效');
+    if (!chapter || typeof chapter.text !== 'string') throw new Error('Invalid chapter content');
     const paragraphs = chapter.text.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
     const limit = i === maxReadChapter - 1 && Number.isInteger(maxReadParagraph) ? Math.max(0, Math.min(maxReadParagraph, paragraphs.length)) : paragraphs.length;
-    for (let j = 0; j < limit; j++) passages.push({ chapter: i + 1, paragraph: j + 1, title: String(chapter.title || `第${i + 1}章`), text: paragraphs[j] });
+    for (let j = 0; j < limit; j++) passages.push({ chapter: i + 1, paragraph: j + 1, title: String(chapter.title || `_${i + 1}_`), text: paragraphs[j] });
   }
   return passages;
 }
 
 function retrieve(question, passages, limit = 3) {
   const terms = tokenize(question);
-  return passages.map(p => ({ ...p, score: terms.reduce((n, term) => n + (p.text.toLowerCase().includes(term) ? term.length : 0), 0) }))
-    .filter(p => p.score > 0).sort((a, b) => b.score - a.score || a.chapter - b.chapter || a.paragraph - b.paragraph)
-    .slice(0, limit).map(({ score, ...p }) => p);
+  return passages.map(p => ({ ...p, matched: terms.filter(term => p.text.toLowerCase().includes(term)) }))
+    .filter(p => p.matched.length >= Math.min(2, terms.length))
+    .map(p => ({ ...p, score: p.matched.reduce((n, term) => n + term.length, 0) })).sort((a, b) => b.score - a.score || a.chapter - b.chapter || a.paragraph - b.paragraph)
+    .slice(0, limit).map(({ score, matched, ...p }) => p);
 }
 
 function analyze(input) {
-  if (!input || typeof input.message !== 'string' || !input.message.trim() || input.message.length > 2000) throw new Error('请输入 1–2000 字的问题');
-  if (!Array.isArray(input.chapters) || !input.chapters.length || input.chapters.length > 500) throw new Error('请提供有效章节');
+  if (!input || typeof input.message !== 'string' || !input.message.trim() || input.message.length > 2000) throw new Error('Enter a question of 1 to 2000 characters');
+  if (!Array.isArray(input.chapters) || !input.chapters.length || input.chapters.length > 500) throw new Error('Invalid chapters');
   const visible = visiblePassages(input.chapters, input.max_read_chapter, input.max_read_paragraph);
   const evidence = retrieve(input.message, visible);
-  if (!evidence.length) return { mode: 'evidence', answer: '在已读范围内没有找到能支持这个问题的原文，暂时无法确认。', evidence: [], status: 'insufficient' };
-  return { mode: 'evidence', answer: `已读原文中找到 ${evidence.length} 处相关片段。请查看下方引用；这些片段只能证明原文所述内容，不能据此推断尚未揭晓的情节。`, evidence, status: 'evidence_found' };
+  if (!evidence.length) return { mode: 'evidence', answer: 'No supporting passage was found within the reading progress.', evidence: [], status: 'insufficient' };
+  return { mode: 'evidence', answer: `Found ${evidence.length} relevant passage(s) within the reading progress. Check the source before drawing conclusions.`, evidence, status: 'evidence_found' };
 }
 
 module.exports = { tokenize, visiblePassages, retrieve, analyze };
