@@ -32,7 +32,7 @@ function visiblePassages(chapters, maxReadChapter, maxReadParagraph) {
 function retrieve(question, passages, limit = 3) {
   const terms = tokenize(question);
   return passages.map(p => ({ ...p, matched: terms.filter(term => p.text.toLowerCase().includes(term)) }))
-    .filter(p => p.matched.length >= Math.min(2, terms.length))
+    .filter(p => p.matched.length >= Math.max(Math.min(2, terms.length), Math.ceil(terms.length * 0.75)))
     .map(p => ({ ...p, score: p.matched.reduce((n, term) => n + term.length, 0) })).sort((a, b) => b.score - a.score || a.chapter - b.chapter || a.paragraph - b.paragraph)
     .slice(0, limit).map(({ score, matched, ...p }) => p);
 }

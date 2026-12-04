@@ -31,23 +31,11 @@ Windows 上可在仓库目录运行 `powershell -ExecutionPolicy Bypass -File .\
 
 当前尚未提供可公开访问的阅读检索服务，因此 AgentArts 内的插件/工作流还不能反向调用本地电脑；现阶段是阅读器调用 AgentArts。模型输出仍需进一步做逐条事实核验，不能把提示词约束视为防剧透的绝对保证。
 
-## 接口
+## Current reader API
 
-`POST /api/analyze`
+The browser first opens `/` to receive a local session cookie, then registers a book with `POST /api/book` using `{ "chapters": [{ "title": "Chapter 1", "text": "..." }] }`. The response contains `bookId` and the server-side reading limit. `POST /api/progress` accepts `{ "bookId": "...", "chapter": 2 }` and advances at most one chapter at a time. `POST /api/analyze` accepts only `{ "bookId": "...", "message": "..." }`; supplied chapters or reading limits are ignored. Session and book state live in server memory and disappear when the server restarts.
 
-```json
-{
-  "message": "林舟见过钥匙吗？",
-  "max_read_chapter": 1,
-  "max_read_paragraph": 2,
-  "chapters": [
-    { "title": "第一章", "text": "林舟看见姐姐把钥匙放进抽屉。" },
-    { "title": "第二章", "text": "陈雨拿走了钥匙。" }
-  ]
-}
-```
-
-接口返回 `answer`、`evidence`、`status` 和 `mode`。`evidence` 中包含 `chapter`、`paragraph`、`title` 和 `text`。服务端始终先过滤阅读进度，再把片段交给模型。浏览器提交的进度仍由用户控制，因此此版本适合个人阅读与演示；多人账户的进度校验需要服务端持久化。
+The service binds to localhost only. Its session cookie is not a multi-user identity system; a reader can still advance their own progress by calling the progress endpoint. Do not expose this prototype directly to the public internet. The retrieval filter is conservative and can reject valid questions. Model output is displayed only as an exact quote from a selected read passage with a valid citation; other model output falls back to an insufficient-evidence message. This checks the quote, not whether the passage semantically answers the question.
 
 ## 结构与协作
 

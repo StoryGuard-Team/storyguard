@@ -7,6 +7,21 @@ let chapters = sample;
 let current = 0;
 let bookKey = 'sample';
 let bookName = 'The lighthouse';
+let bookId = null;
+let maxReadChapter = 1;
+async function postJson(route, body) {
+  const response = await fetch(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+async function registerBook(chaptersToRegister) {
+  const data = await postJson('/api/book', { chapters: chaptersToRegister });
+  bookId = data.bookId;
+  maxReadChapter = data.maxReadChapter;
+  return data;
+}
+let bookReady;
 function progressKey() { return `storyguard-progress:${bookKey}`; }
 function saveProgress() { localStorage.setItem(progressKey(), String(current)); }
 function paragraphs(chapter) { return chapter.text.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean); }
@@ -33,7 +48,17 @@ function rebuildNav() {
     button.onclick = () => go(i); return button;
   }));
 }
-function go(index) { current = index; saveProgress(); render(); }
+async function go(index) {
+  if (index < 0 || index >= chapters.length) return;
+  try {
+    await bookReady;
+    for (let chapter = maxReadChapter + 1; chapter <= index + 1; chapter++) {
+      const progress = await postJson('/api/progress', { bookId, chapter });
+      maxReadChapter = progress.maxReadChapter;
+    }
+    current = index; saveProgress(); render();
+  } catch (error) { alert(`Could not update reading progress: ${error.message}`); }
+}
 function renderPeople() {
   const visible = chapters.slice(0, current + 1).map(c => c.text).join('\n');
   const names = ['Mira', 'captain'].filter(name => visible.toLowerCase().includes(name.toLowerCase()));
@@ -47,12 +72,13 @@ async function ask(question) {
   const box = $('#answer'); box.replaceChildren();
   const card = document.createElement('div'); card.className = 'answer-card'; card.textContent = 'Searching read passages...'; box.append(card);
   try {
-    const response = await fetch('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: question, max_read_chapter: current + 1, chapters }) });
+    await bookReady;
+    const response = await fetch('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: question, bookId }) });
     const data = await response.json();
     card.textContent = response.ok ? data.answer : (data.error || 'Request failed');
     if (!response.ok) return;
     for (const item of data.evidence || []) {
-      if (item.chapter > current + 1) continue;
+      if (item.chapter > maxReadChapter) continue;
       const link = document.createElement('button'); link.className = 'evidence-link';
       link.textContent = `Chapter ${item.chapter}, paragraph ${item.paragraph} - ${item.text}`;
       link.onclick = () => { go(item.chapter - 1); const p = document.getElementById(`paragraph-${item.chapter}-${item.paragraph}`); p?.scrollIntoView({ behavior: 'smooth', block: 'center' }); p?.classList.add('highlight'); };
@@ -92,12 +118,18 @@ $('#fileInput').onchange = async event => { const file = event.target.files[0]; 
     chapters = parsed; bookName = file.name.replace(/\.(txt|pdf)$/i, '');
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
     bookKey = [...new Uint8Array(digest)].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join('');
-    const saved = Number(localStorage.getItem(progressKey())); current = Number.isInteger(saved) && saved >= 0 && saved < chapters.length ? saved : 0;
+    bookReady = registerBook(chapters);
+    await bookReady;
+    const saved = Number(localStorage.getItem(progressKey())); current = Number.isInteger(saved) && saved >= 0 && saved < maxReadChapter ? saved : 0;
     $('.author').textContent = `Local import - ${/\.pdf$/i.test(file.name) ? 'PDF' : 'TXT'}`;
     rebuildNav(); render(); $('#answer').textContent = 'Ask about the chapters you have read.';
   } catch (error) { alert(`Import failed: ${error.message}`); } event.target.value = '';
 };
-const saved = Number(localStorage.getItem(progressKey())); if (Number.isInteger(saved) && saved >= 0 && saved < chapters.length) current = saved;
+bookReady = registerBook(chapters).then(() => {
+  const saved = Number(localStorage.getItem(progressKey()));
+  if (Number.isInteger(saved) && saved >= 0 && saved < maxReadChapter) current = saved;
+  render();
+}).catch(error => { $('#answer').textContent = `Could not register book: ${error.message}`; });
 const tools = document.querySelectorAll('.reader-tools .tool');
 if (tools[0]) tools[0].onclick = () => document.documentElement.style.setProperty('--reader-size', '16px');
 if (tools[1]) tools[1].onclick = () => document.documentElement.style.setProperty('--reader-size', '21px');
