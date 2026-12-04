@@ -21,7 +21,15 @@ npm start
 - `/api/analyze` 在检索前按章节和可选段落上限过滤；没有匹配证据时明确说明无法确认。
 - 问答结果展示原文证据，并可点击跳回章节段落。
 - 演示书籍的人物列表只展示已读正文中出现的人名；导入书籍暂不做通用人物关系抽取。
-- AgentArts 的 StoryGuard 智能体已切换到已发布的 `DeepSeekChat`，并通过预览测试；新版本尚未部署到实例。
+- AgentArts 的 StoryGuard 智能体已使用 `DeepSeekChat`，版本 `v20261204102342` 已部署并发布 API。
+
+## 接入 AgentArts
+
+本地服务可用 `MODEL_PROVIDER=agentarts` 调用已部署的智能体。服务会先按阅读进度筛选原文，再将最多三处匹配片段和问题送给 AgentArts；证据不足时不会调用模型。此功能需要华为云官方 API 网关 Python 签名 SDK（`apig_sdk`）、Python，以及仅保存在本机环境变量中的 IAM AK/SK。请按[华为云 IAM 调用文档](https://support.huaweicloud.com/api-agentarts/agentarts_07_0052.html)安装 SDK 并配置凭据，不要将 AK/SK 写进仓库或发到聊天中。
+
+在启动本地服务的终端设置 `MODEL_PROVIDER=agentarts`、`AGENTARTS_API_URL`、`HUAWEICLOUD_SDK_AK`、`HUAWEICLOUD_SDK_SK`，并确保 Python 能导入 `apig_sdk`。签名 SDK 可以放在 `.vendor/python/ApiGateway-python-sdk-2.0.7/`。`AGENTARTS_API_URL` 填 AgentArts「渠道管理 → 查看API」中的调用路径。该实例采用 IAM 入站认证，不能直接使用 DeepSeek API Key 作为调用凭据。模型调用可能产生费用。
+
+当前尚未提供可公开访问的阅读检索服务，因此 AgentArts 内的插件/工作流还不能反向调用本地电脑；现阶段是阅读器调用 AgentArts。模型输出仍需进一步做逐条事实核验，不能把提示词约束视为防剧透的绝对保证。
 
 ## 接口
 
