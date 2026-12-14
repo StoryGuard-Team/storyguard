@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/analysis.test.js test/api.test.js test/reader.test.js",
-    "test:integration": "node --test test/integration.test.js"
+    "test:integration": "node --test test/integration.test.js",
+    "test:browser": "node --test test/browser.test.js"
   },
   "dependencies": {
     "pdfjs-dist": "^5.4.624"

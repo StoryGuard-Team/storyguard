@@ -1,72 +1,76 @@
-# StoryGuard
+# StoryGuard · 防剧透阅读器
 
-StoryGuard 是按阅读进度检索小说原文的防剧透阅读器。读者可导入 TXT 或 PDF、切换章节、提问，并点击证据返回原文。当前仓库的主页面以本地 Node 服务运行；华为 AgentArts 中另有同名智能体，已配置并发布 DeepSeekChat 模型服务。
+导入一本 TXT 或带文本层的 PDF，按章、段标记读到的位置，再提问。StoryGuard 默认只在本机检索已读原文。点击引用可回到对应段落，未命中时显示证据不足。
 
-## 快速运行
+## 快速启动
 
-推荐 Node.js 22.13+。依赖安装后可以离线解析带文本层的 PDF。
+推荐 Node.js 22.13+。在仓库根目录运行以下命令，打开 [本地阅读器](http://localhost:3000)。
 
 ```bash
 npm ci --omit=optional
 npm start
 ```
 
-打开 <http://localhost:3000>。默认运行**证据检索模式**，不需要密钥。它返回匹配的已读原文与位置，不自动判断人物动机或剧情结论。
+无需配置密钥。TXT、示例书和本地问答也可直接用 `npm start` 运行。PDF.js 从本机加载，扫描件需要先做文字识别。仅用于个人本机阅读。
 
-如需本地 DeepSeek 回答，在终端设置 `MODEL_PROVIDER=deepseek` 和 `DEEPSEEK_API_KEY` 后启动。DeepSeek 只会收到检索出的已读片段；模型调用可能产生费用。不要把密钥写入仓库或网页。
+### 一分钟验证
 
-## 已实现
+1. 打开《雾中灯塔》，标记第一章已读。提问“海水每小时退去多少米？”，此时没有对应证据。
+2. 进入第二章，把“本章已读至”调到第 1 段，仍找不到答案。选到第 2 段再提问，可以看到“三米”的原文。点击引用定位句子。
+3. 回看第一章，引用范围会自动缩回，上一条回答会清空。导入 [示例小说.txt](示例小说.txt)，新书从未读开始。用书名下拉框切回原书。
+4. 目录默认隐藏未读章节的标题。调整已读位置会重设后续进度，单纯翻页不会。移动端可在目录、正文、阅读助手间切换。
 
-- TXT/PDF 导入与章节切分。PDF.js 从本机加载。
-- 阅读章节进度按书籍内容分别保存在浏览器本地。导入的全文不会持久保存，重新打开页面需再次导入。
-- `/api/analyze` 在检索前按章节和可选段落上限过滤；没有匹配证据时明确说明无法确认。
-- 问答结果展示原文证据，并可点击跳回章节段落。
-- 演示书籍的人物列表只展示已读正文中出现的人名；导入书籍暂不做通用人物关系抽取。
-- AgentArts 的 StoryGuard 智能体已使用 `DeepSeekChat`，版本 `v20261204102342` 已部署并发布 API。
+浏览器用 IndexedDB 保存书籍，用 localStorage 保存进度和偏好。使用相同浏览器和网址才能恢复。清除站点数据会移除本地记录，请保留原始文件。单文件上限为 50 MB，每次提交已读原文上限为 12 MB、1 万章、10 万段，大部头请分卷导入。
 
-## 使用 FastAPI 检索
+## 使用 Python 检索
 
-默认由 Node 本机检索。也可以按 [FastAPI 说明](storyguard/backend/README.md) 在端口 8000 启动 Python 服务，然后在根目录用 PowerShell 启动网页。
+默认用 Node 检索，无须启动 Python。需要三方联调时，在第一个终端按 [FastAPI 说明](storyguard/backend/README.md) 启动服务。也可以在仓库根目录运行下列 PowerShell 命令。
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r storyguard/backend/requirements.txt
+.\.venv\Scripts\python -m uvicorn main:app --app-dir storyguard/backend --host 127.0.0.1 --port 8000
+```
+
+第二个终端从仓库根目录启动网页。
 
 ```powershell
 $env:STORYGUARD_RETRIEVER = "fastapi"
 npm start
 ```
 
-Node 先裁剪已读段落，再向 FastAPI 的 `/api/reader-evidence` 发送问题和允许的原文。返回片段必须与章、段、正文逐一相符。服务不可用时返回 503。两种检索方式都支持本机原文模式和可选模型。模型只能摘录已核对的原句，无法核实时返回错误。
+网页显示“FastAPI 本机检索”时，Node 会向 `127.0.0.1:8000/api/reader-evidence` 转交已读段落，逐条核实返回的章、段和原文。服务中断时返回 503。可通过 `FASTAPI_PORT` 设置其他本机端口。
 
-`npm test` 运行 Node 测试。`npm run test:integration` 启动临时 FastAPI 并通过 HTTP 测试，使用已安装依赖的 Python，或设置 `STORYGUARD_PYTHON`。
+## 可选模型
 
-## 接入 AgentArts
+环境变量在启动 Node 的终端设置，服务不会自动读取 `.env`。示例见 [.env.example](.env.example)。密钥仅保存在服务端本机环境中。
 
-本地服务可用 `MODEL_PROVIDER=agentarts` 调用已部署的智能体。服务会先按阅读进度筛选原文，再将最多三处匹配片段和问题送给 AgentArts；证据不足时不会调用模型。此功能需要华为云官方 API 网关 Python 签名 SDK（`apig_sdk`）、Python，以及仅保存在本机环境变量中的 IAM AK/SK。请按[华为云 IAM 调用文档](https://support.huaweicloud.com/api-agentarts/agentarts_07_0052.html)安装 SDK 并配置凭据，不要将 AK/SK 写进仓库或发到聊天中。
+| MODEL_PROVIDER | 前置条件 | 数据流 |
+| --- | --- | --- |
+| `evidence`（默认） | 无 | 只返回本机查到的原文 |
+| `deepseek` | `DEEPSEEK_API_KEY` | 将问题及最多三段匹配原文发给 DeepSeek |
+| `agentarts` | `AGENTARTS_API_URL`、`HUAWEICLOUD_SDK_AK`、`HUAWEICLOUD_SDK_SK` | 通过 Python 签名调用部署好的 AgentArts 智能体 |
 
-在启动本地服务的终端设置 `MODEL_PROVIDER=agentarts`、`AGENTARTS_API_URL`、`HUAWEICLOUD_SDK_AK`、`HUAWEICLOUD_SDK_SK`，并确保 Python 能导入 `apig_sdk`。签名 SDK 可以放在 `.vendor/python/ApiGateway-python-sdk-2.0.7/`。`AGENTARTS_API_URL` 填 AgentArts「渠道管理 → 查看API」中的调用路径。该实例采用 IAM 入站认证，不能直接使用 DeepSeek API Key 作为调用凭据。模型调用可能产生费用。
+AgentArts 沿用队友的 IAM 调用方式。按[签名 SDK 说明](https://support.huaweicloud.com/api-agentarts/agentarts_07_0052.html)准备 `apig_sdk`，可放在 `.vendor/python/ApiGateway-python-sdk-2.0.7/`，通过 `STORYGUARD_PYTHON` 指定解释器。服务地址取自 AgentArts 调用页，当前签名区域为 `cn-southwest-2`。
 
-当前尚未提供可公开访问的阅读检索服务，因此 AgentArts 内的插件/工作流还不能反向调用本地电脑；现阶段是阅读器调用 AgentArts。模型输出仍需进一步做逐条事实核验，不能把提示词约束视为防剧透的绝对保证。
+启用云模型会把问题和命中的已读原文发往外部服务，可能产生费用。无匹配不调用模型。回答必须是引用中的连续原文，人物必须出现在对应句子里。无法核实的回答会被拒绝。引用可核对，仍需读者自行判断上下文。当前没有通用人物关系推断或跨设备同步。
 
-## 接口
+## 验证与协作
 
-`POST /api/analyze`
-
-```json
-{
-  "message": "林舟见过钥匙吗？",
-  "max_read_chapter": 1,
-  "max_read_paragraph": 2,
-  "chapters": [
-    { "title": "第一章", "text": "林舟看见姐姐把钥匙放进抽屉。" },
-    { "title": "第二章", "text": "陈雨拿走了钥匙。" }
-  ]
-}
+```powershell
+npm test
+npm run test:browser
+$env:STORYGUARD_PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path
+npm run test:integration
+& $env:STORYGUARD_PYTHON -m unittest discover -s test -v
+Push-Location storyguard/backend
+& $env:STORYGUARD_PYTHON -m unittest discover -s tests -v
+Pop-Location
 ```
 
-接口返回 `answer`、`evidence`、`status` 和 `mode`。`evidence` 中包含 `chapter`、`paragraph`、`title` 和 `text`。服务端始终先过滤阅读进度，再把片段交给模型。浏览器提交的进度仍由用户控制，因此此版本适合个人阅读与演示；多人账户的进度校验需要服务端持久化。
+浏览器回归默认使用本机 Chrome，可通过 `STORYGUARD_BROWSER` 指定 Edge 或 Chrome 可执行文件。集成测试启动临时 FastAPI，使用随机端口，不需要启动开发服务器。自动测试不会访问真实云模型。
 
-## 结构与协作
+- [接口与架构](ARCHITECTURE.md) · [团队协作约定](CONTRIBUTING.md)
+- [测试与联调记录](测试与联调记录.md) · [演示脚本](演示脚本.md)
 
-- 根目录 `app.js`、`analysis.js`、`server.js` 是当前可运行的阅读器主线。
-- `storyguard/backend/` 是成员 B 的 FastAPI 检索服务。
-- `docs/` 与根目录原有文档记录团队分工和早期方案。
-
-运行 `npm test` 检查阅读进度与证据边界。后续任务包括：AgentArts 工具调用已读检索服务、服务端保存阅读进度、真实人物关系、完整实验数据和部署联调。
+公开仓库禁止提交真实密钥、个人信息、未授权小说或本机配置。

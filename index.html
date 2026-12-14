@@ -1,5 +1,98 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>StoryGuard · 小说阅读助手</title><link rel="stylesheet" href="/styles.css"></head><body>
-<header class="top"><div class="brand"><span class="logo">SG</span><span>StoryGuard</span><small>小说阅读助手</small></div><div class="top-actions"><span class="sync"><i></i> 本地阅读</span><button id="importBtn" class="ghost">导入 TXT / PDF</button><input id="fileInput" type="file" accept=".txt,.pdf,text/plain,application/pdf" hidden></div></header>
-<main class="app"><aside class="sidebar"><div class="book-cover"><span>雾中<br>灯塔</span><small>THE LIGHTHOUSE<br>IN THE FOG</small></div><h1>雾中灯塔</h1><p class="author">原创演示文本</p><div class="progress-label"><span>阅读进度</span><b id="progressText">第 1 / 8 章</b></div><div class="bar"><span id="progressBar"></span></div><nav id="chapters"></nav></aside>
-<section class="reader"><div class="reader-head"><div><span class="eyebrow">正在阅读</span><h2 id="chapterTitle">第二章　潮汐线</h2></div><div class="reader-tools"><button class="tool active">Aa</button><button class="tool">☼</button><button class="tool">⋯</button></div></div><article id="chapterText" class="chapter"></article><div class="reader-foot"><button id="prev">← 上一章</button><span id="chapterNumber">2 / 8</span><button id="next">下一章 →</button></div></section>
-<aside class="assistant"><div class="assistant-head"><div><span class="eyebrow">StoryGuard</span><h2>阅读助手</h2></div><span class="safe">已读范围</span></div><div class="notice"><b>当前保护范围</b><span>只检索当前章及以前的原文</span></div><div class="question-box"><textarea id="question" placeholder="例如：顾舟在哪里发现潮汐线异常？"></textarea><button id="ask">查找已读证据 <span>↗</span></button></div><div id="answer" class="answer"><div class="answer-placeholder">你可以问我：<br><button data-q="顾舟在哪里发现潮汐线异常？">顾舟在哪里发现潮汐线异常？</button></div></div><div class="people"></div></aside></main><footer>StoryGuard · 证据可点击返回原文；导入内容仅在本次打开的页面中使用</footer><script src="/app.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f6f0">
+  <title>StoryGuard · 防剧透阅读器</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/reader.js"></script>
+  <script defer src="/library.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 36 40" aria-hidden="true"><path fill="currentColor" d="M18 1Q11 6 1 7v13q2 13 17 19 15-6 17-19V7Q25 6 18 1Z"/><path d="M7 12q7 0 11 4 4-4 11-4v12q-7 0-11 4-4-4-11-4zm11 4v12" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
+      StoryGuard <span>防剧透阅读器</span>
+    </div>
+    <div class="top-actions">
+      <span id="saveStatus" role="status"></span>
+      <button id="night" class="icon" aria-label="切换夜间模式" title="切换夜间模式">
+        <svg viewBox="0 0 24 24"><path d="M20.5 14A9 9 0 0 1 10 3.5a9 9 0 1 0 10.5 10.5Z"/></svg>
+      </button>
+      <button id="importBtn" class="primary" disabled><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5"/></svg>导入书籍</button>
+      <input id="fileInput" type="file" accept=".txt,.pdf,text/plain,application/pdf" hidden>
+    </div>
+  </header>
+  <div id="notice" role="status" hidden></div>
+  <div class="mobile-nav" aria-label="阅读面板">
+    <button data-panel="books">书架目录</button>
+    <button data-panel="reading" aria-pressed="true">正文</button>
+    <button data-panel="help">阅读助手</button>
+  </div>
+  <main class="app" data-panel="reading">
+    <aside class="sidebar">
+      <label class="shelf" for="bookSelect">我的书架 <span id="bookCount"></span></label>
+      <div class="book">
+        <div class="cover" aria-hidden="true"></div>
+        <div><h1 id="bookTitle"></h1><span id="bookInfo"></span></div>
+        <svg viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></svg>
+        <select id="bookSelect" aria-label="切换书籍"></select>
+      </div>
+      <div class="progress-label">已读完 <strong id="progressText"></strong></div>
+      <progress id="progressBar" aria-label="阅读进度" value="0" max="1"></progress>
+      <div class="section-label">章节目录<button id="toggleTitles" aria-pressed="false">显示未读标题</button></div>
+      <nav id="chapters" aria-label="章节目录"></nav>
+    </aside>
+    <section class="reader" aria-label="正文">
+      <div class="reader-head">
+        <span id="chapterNumber"></span>
+        <div class="reader-tools">
+          <button id="smaller" aria-label="缩小字号">A−</button>
+          <button id="larger" aria-label="放大字号">A+</button>
+        </div>
+      </div>
+      <div class="scene">
+        <p id="chapterLabel"></p>
+        <h2 id="chapterTitle"></h2>
+      </div>
+      <article id="chapterText"></article>
+      <div class="progress-controls">
+        <label for="paragraphLimit">本章已读至</label>
+        <select id="paragraphLimit"></select>
+        <button class="primary" id="markRead">标记本章已读</button>
+      </div>
+      <p id="markHint"></p>
+      <div class="reader-foot">
+        <button id="prev">←　上一章</button>
+        <span>◆</span>
+        <button id="next">下一章　→</button>
+      </div>
+    </section>
+    <aside class="assistant">
+      <div class="assistant-head">
+        <svg viewBox="0 0 24 24"><path d="m10 3 2.2 6.8L19 12l-6.8 2.2L10 21l-2.2-6.8L1 12l6.8-2.2L10 3Zm9-2v6m-3-3h6"/></svg>
+        <h2>阅读助手</h2>
+      </div>
+      <div class="scope-box">
+        <svg viewBox="0 0 24 24"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8 11l3 3 5-5"/></svg>
+        <div><b id="scope"></b><p id="scopeHint"></p></div>
+      </div>
+      <form id="askForm">
+        <label for="question">问问已读内容</label>
+        <div class="question-box">
+          <textarea id="question" rows="3" maxlength="2000" placeholder="输入人物、线索或问题…"></textarea>
+          <div><span id="mode"></span><button id="ask" class="primary" type="submit" disabled>提问 <svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></div>
+        </div>
+      </form>
+      <div id="suggestions"></div>
+      <div id="answer" role="status" aria-live="polite"></div>
+      <section class="people">
+        <div class="section-label">已知人物</div>
+        <div id="peopleList"></div>
+      </section>
+    </aside>
+  </main>
+</body>
+</html>

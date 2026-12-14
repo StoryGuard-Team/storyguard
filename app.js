@@ -8,102 +8,313 @@ const sample = [
   {title:'第七章 潮声',text:'潮水开始回来了。顾舟在潮声里听见自己的名字。'},
   {title:'第八章 灯塔之外',text:'雾散开时，海面出现了一条新的航道。'}
 ];
-const $ = selector => document.querySelector(selector);
-let chapters = sample;
-let current = 0;
-let bookKey = 'sample';
-let bookName = '雾中灯塔';
 
-function progressKey() { return `storyguard-progress:${bookKey}`; }
-function saveProgress() { localStorage.setItem(progressKey(), String(current)); }
-function paragraphs(chapter) { return chapter.text.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean); }
-function render() {
-  const chapter = chapters[current];
-  $('#chapterTitle').textContent = chapter.title;
-  $('#chapterText').replaceChildren(...paragraphs(chapter).map((text, index) => {
-    const p = document.createElement('p'); p.textContent = text; p.id = `paragraph-${current + 1}-${index + 1}`; return p;
-  }));
-  $('#chapterNumber').textContent = `${current + 1} / ${chapters.length}`;
-  $('#progressText').textContent = `第 ${current + 1} / ${chapters.length} 章`;
-  $('#progressBar').style.width = `${((current + 1) / chapters.length) * 100}%`;
-  document.querySelectorAll('.chapter-item').forEach((item, i) => item.classList.toggle('active', i === current));
-  $('#prev').disabled = current === 0;
-  $('#next').disabled = current === chapters.length - 1;
-  $('.sidebar h1').textContent = bookName;
-  renderPeople();
+const $ = selector => document.querySelector(selector);
+const sampleId = 'sample-lighthouse';
+let pending;
+let config;
+let showTitles = false;
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (className) node.className = className;
+  return node;
 }
-function rebuildNav() {
-  $('#chapters').replaceChildren(...chapters.map((chapter, i) => {
-    const button = document.createElement('button'); button.className = 'chapter-item';
-    const number = document.createElement('span'); number.textContent = String(i + 1).padStart(2, '0');
-    button.append(number, document.createTextNode(chapter.title));
-    button.onclick = () => go(i); return button;
-  }));
+
+function notify(text) {
+  $('#notice').textContent = text;
+  $('#notice').hidden = !text;
 }
-function go(index) { current = index; saveProgress(); render(); }
-function renderPeople() {
-  const visible = chapters.slice(0, current + 1).map(c => c.text).join('\n');
-  const names = ['顾舟', '沈遥'].filter(name => visible.includes(name));
-  $('.people').replaceChildren();
-  const heading = document.createElement('div'); heading.className = 'subhead'; heading.innerHTML = '<b>已读人物</b>';
-  $('.people').append(heading);
-  if (!names.length) { const p = document.createElement('p'); p.textContent = '当前已读范围暂无可识别的演示人物。'; $('.people').append(p); }
-  for (const name of names) { const p = document.createElement('div'); p.className = 'person'; p.textContent = name; $('.people').append(p); }
-}
-async function ask(question) {
-  const box = $('#answer'); box.replaceChildren();
-  const card = document.createElement('div'); card.className = 'answer-card'; card.textContent = '正在检索已读原文…'; box.append(card);
-  try {
-    const response = await fetch('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: question, max_read_chapter: current + 1, chapters: chapters.slice(0, current + 1) }) });
-    const data = await response.json();
-    card.textContent = response.ok ? data.answer : (data.error || '请求失败');
-    if (!response.ok) return;
-    if (data.mode === 'evidence') { const note = document.createElement('small'); note.textContent = '证据检索模式：请阅读原文，不自动判断剧情结论。'; card.append(note); }
-    for (const item of data.evidence || []) {
-      if (item.chapter > current + 1) continue;
-      const link = document.createElement('button'); link.className = 'evidence-link';
-      link.textContent = `第${item.chapter}章第${item.paragraph}段 · ${item.text}`;
-      link.onclick = () => { go(item.chapter - 1); const p = document.getElementById(`paragraph-${item.chapter}-${item.paragraph}`); p?.scrollIntoView({ behavior: 'smooth', block: 'center' }); p?.classList.add('highlight'); };
-      box.append(link);
-    }
-  } catch (error) { card.textContent = `连接失败：${error.message}`; }
-}
-async function readBook(file) {
-  if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
-    const pdfjsLib = await import('/pdf.mjs');
-    pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs';
-    const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
-    const pages = [];
-    for (let i = 1; i <= pdf.numPages; i++) { const page = await pdf.getPage(i); const content = await page.getTextContent(); pages.push(content.items.map(x => x.str).join(' ')); }
-    return pages.join('\n\n');
+
+function panel(name) {
+  $('.app').dataset.panel = name;
+  for (const button of document.querySelectorAll('.mobile-nav button')) {
+    button.setAttribute('aria-pressed', button.dataset.panel === name);
   }
-  return file.text();
 }
-function splitChapters(text, name) {
-  const clean = text.replace(/\r/g, '').trim();
-  const pattern = /(?:^|\n)\s*((?:第\s*[0-9一二三四五六七八九十百千]+章|Chapter\s+\d+)[^\n]*)/gi;
-  const matches = [...clean.matchAll(pattern)];
-  if (!matches.length) return [{ title: name.replace(/\.(txt|pdf)$/i, ''), text: clean }];
-  return matches.map((match, i) => ({ title: match[1].trim(), text: clean.slice(match.index + match[0].length, i + 1 < matches.length ? matches[i + 1].index : clean.length).trim() })).filter(c => c.text);
+
+function save() {
+  const ok = Library.save();
+  $('#saveStatus').textContent = ok ? '已保存在本机' : '存储不可用，仅本次有效';
+  if (!ok) notify('浏览器存储不可用或空间不足。请保留原文件，刷新后本次进度可能丢失。');
 }
-document.querySelectorAll('[data-q]').forEach(button => button.onclick = () => ask(button.dataset.q));
-$('#ask').onclick = () => { const question = $('#question').value.trim(); if (question) ask(question); };
-$('#prev').onclick = () => { if (current > 0) go(current - 1); };
-$('#next').onclick = () => { if (current < chapters.length - 1) go(current + 1); };
-$('#importBtn').onclick = () => $('#fileInput').click();
-$('#fileInput').onchange = async event => { const file = event.target.files[0]; if (!file) return;
-  try { const text = await readBook(file); const parsed = splitChapters(text, file.name); if (!parsed.length) throw new Error('没有找到可阅读的内容');
-    chapters = parsed; bookName = file.name.replace(/\.(txt|pdf)$/i, '');
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-    bookKey = [...new Uint8Array(digest)].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join('');
-    const saved = Number(localStorage.getItem(progressKey())); current = Number.isInteger(saved) && saved >= 0 && saved < chapters.length ? saved : 0;
-    $('.author').textContent = `本地导入 · ${/\.pdf$/i.test(file.name) ? 'PDF' : 'TXT'}`;
-    rebuildNav(); render(); $('#answer').textContent = '请基于已读内容提问。';
-  } catch (error) { alert(`导入失败：${error.message}`); } event.target.value = '';
-};
-const saved = Number(localStorage.getItem(progressKey())); if (Number.isInteger(saved) && saved >= 0 && saved < chapters.length) current = saved;
-const tools = document.querySelectorAll('.reader-tools .tool');
-if (tools[0]) tools[0].onclick = () => document.documentElement.style.setProperty('--reader-size', '16px');
-if (tools[1]) tools[1].onclick = () => document.documentElement.style.setProperty('--reader-size', '21px');
-if (tools[2]) tools[2].onclick = () => document.body.classList.toggle('night');
-rebuildNav(); render();
+
+function preferences() {
+  const settings = Library.settings;
+  const size = Math.max(15, Math.min(29, Number(settings.fontSize) || 19));
+  document.documentElement.style.setProperty('--reader-size', size + 'px');
+  document.body.classList.toggle('night', !!settings.night);
+  $('#night').setAttribute('aria-pressed', !!settings.night);
+  $('#smaller').disabled = size <= 15;
+  $('#larger').disabled = size >= 29;
+}
+
+function resetAnswers() {
+  pending?.abort();
+  pending = null;
+  $('#answer').replaceChildren();
+  $('#ask').disabled = !config;
+  $('#ask').removeAttribute('aria-busy');
+  renderPeople([]);
+}
+
+function chapterName(title) {
+  return title.replace(/^(?:第\s*[0-9零〇一二两三四五六七八九十百千万]+\s*[章回卷节]|Chapter\s+\d+)[\s：:、.·-]*/i, '') || title;
+}
+
+function renderNavigation() {
+  const b = Library.book;
+  const nav = $('#chapters');
+  nav.replaceChildren();
+  const nodes = document.createDocumentFragment();
+  b.chapters.forEach((chapter, i) => {
+    const current = i === b.current;
+    const hidden = !showTitles && !current && i >= b.readThrough && !(i === b.readThrough && b.partial);
+    const button = element('button', '', 'chapter-item');
+    const title = hidden ? '第 ' + (i + 1) + ' 章' : chapterName(chapter.title);
+    button.append(element('span', String(i + 1).padStart(2, '0')), element('b', title));
+    if (current) button.setAttribute('aria-current', 'page');
+    if (i < b.readThrough) button.append(element('span', '✓', 'done'));
+    if (hidden) button.classList.add('masked');
+    button.onclick = () => go(i);
+    nodes.appendChild(button);
+  });
+  nav.appendChild(nodes);
+  const active = nav.querySelector('[aria-current]');
+  if (active && nav.clientHeight) nav.scrollTop = active.offsetTop - nav.clientHeight / 2;
+  $('#toggleTitles').textContent = showTitles ? '隐藏未读标题' : '显示未读标题';
+  $('#toggleTitles').setAttribute('aria-pressed', showTitles);
+}
+
+function render() {
+  const b = Library.book;
+  const index = b.current;
+  const chapter = b.chapters[index];
+  const parts = Reader.paragraphs(chapter);
+  const limit = Reader.progress(b);
+  const here = limit.chapter === index + 1 ? limit.paragraph : 0;
+  resetAnswers();
+  $('#bookSelect').replaceChildren(...Library.books.map(item => new Option(item.name, item.id)));
+  $('#bookSelect').value = b.id;
+  $('#bookTitle').textContent = b.name;
+  $('#bookCount').textContent = Library.books.length + ' 本';
+  $('#bookInfo').textContent = (b.id === sampleId ? '示例小说' : '本地导入') + ' · ' + b.chapters.length + ' 章';
+  $('#chapterLabel').textContent = '第 ' + (index + 1) + ' 章';
+  $('#chapterTitle').textContent = chapterName(chapter.title);
+  $('#chapterNumber').textContent = `${index + 1} / ${b.chapters.length}`;
+  $('#progressText').textContent = `${b.readThrough} / ${b.chapters.length} 章`;
+  $('#progressBar').max = b.chapters.length;
+  $('#progressBar').value = b.readThrough + (b.partial ? b.partial / Reader.paragraphs(b.chapters[b.readThrough]).length : 0);
+  $('#scope').textContent = limit.chapter ? `可引用至第 ${limit.chapter} 章 · 第 ${limit.paragraph} 段` : '尚未确认阅读进度';
+  $('#scopeHint').textContent = limit.chapter ? '只在这个范围内查找原文。' : '读完后标记整章，或选定已读段落。';
+  const limitSelect = $('#paragraphLimit');
+  limitSelect.replaceChildren(new Option('尚未读完一段', '0'));
+  const content = document.createDocumentFragment();
+  const options = document.createDocumentFragment();
+  parts.forEach((text, i) => {
+    const p = element('p', text);
+    p.id = 'paragraph-' + (i + 1);
+    p.dataset.number = i + 1;
+    if (i + 1 === here) p.classList.add('boundary');
+    content.appendChild(p);
+    options.appendChild(new Option('第 ' + (i + 1) + ' 段', String(i + 1)));
+  });
+  $('#chapterText').replaceChildren(content);
+  limitSelect.append(options);
+  limitSelect.value = String(here);
+  limitSelect.disabled = index > b.readThrough;
+  $('#prev').disabled = index === 0;
+  $('#next').disabled = index === b.chapters.length - 1;
+  $('#markRead').disabled = index !== b.readThrough;
+  $('#markRead').textContent = index < b.readThrough ? '✓ 本章已读完' : '标记本章已读';
+  $('#markHint').textContent = index > b.readThrough ? `请先按顺序读完第 ${b.readThrough + 1} 章。`
+    : index < b.readThrough ? '回看时，回答范围会随当前章节收紧。' : '翻页不会自动增加已读进度。';
+  renderNavigation();
+  $('#suggestions').replaceChildren();
+  if (limit.chapter && b.id === sampleId) {
+    const prompts = ['顾舟发现了什么？', '值班记录里写了什么？'];
+    if (limit.chapter > 2 || (limit.chapter === 2 && limit.paragraph >= 2)) prompts[1] = '海水每小时退去多少米？';
+    for (const prompt of prompts) {
+      const button = element('button', prompt);
+      button.onclick = () => { $('#question').value = prompt; $('#question').focus(); };
+      $('#suggestions').append(button);
+    }
+  }
+  save();
+}
+
+function go(index) {
+  const book = Library.book;
+  if (index < 0 || index >= book.chapters.length) return;
+  book.current = index;
+  panel('reading');
+  render();
+  $('.reader').scrollTop = 0;
+  window.scrollTo(0, 0);
+}
+
+function citation(item) {
+  const button = element('button', '', 'citation');
+  button.append(element('b', `第 ${item.chapter} 章 · 第 ${item.paragraph} 段　↗`), element('span', item.quote));
+  button.onclick = () => {
+    if (item.chapter !== Library.book.current + 1) go(item.chapter - 1);
+    panel('reading');
+    const p = $('#paragraph-' + item.paragraph);
+    const text = p.textContent;
+    const index = text.indexOf(item.quote);
+    if (index < 0) return;
+    $('#chapterText mark')?.replaceWith($('#chapterText mark').textContent);
+    p.replaceChildren(text.slice(0, index), element('mark', item.quote), text.slice(index + item.quote.length));
+    p.scrollIntoView({ block: 'center' });
+  };
+  return button;
+}
+
+function renderPeople(people) {
+  const book = Library.book;
+  const limit = Reader.progress(book);
+  const list = $('#peopleList');
+  list.replaceChildren();
+  const verified = new Map();
+  if (book.id === sampleId) {
+    for (const [name, chapter, paragraph] of [['顾舟', 1, 1], ['沈遥', 2, 2]]) {
+      const target = { name, chapter, paragraph, quote: name };
+      if (Reader.validSource(target, book.chapters, limit)) verified.set(name, target);
+    }
+  }
+  for (const p of people) {
+    if (Reader.validSource(p, book.chapters, limit) && typeof p.name === 'string' && p.quote?.includes(p.name)) {
+      verified.set(p.name, p);
+    }
+  }
+  for (const item of verified.values()) {
+    const link = citation(item);
+    link.className = 'person';
+    link.replaceChildren(element('span', item.name.slice(0, 1)), element('b', item.name),
+      element('small', `第 ${item.chapter} 章 · ${item.paragraph} 段 ↗`));
+    list.appendChild(link);
+  }
+  if (!verified.size) list.textContent = '有原文依据的人物会显示在这里。';
+}
+
+async function ask(event) {
+  event.preventDefault();
+  const message = $('#question').value.trim();
+  const book = Library.book;
+  const limit = Reader.progress(book);
+  resetAnswers();
+  const box = $('#answer');
+  if (!message) { $('#question').focus(); box.textContent = '请先输入问题。'; return; }
+  if (!limit.chapter) { box.textContent = '还没有可以引用的原文。请在正文下方标记已读位置。'; return; }
+  const request = new AbortController();
+  pending = request;
+  $('#ask').disabled = true;
+  $('#ask').setAttribute('aria-busy', 'true');
+  box.textContent = '正在查找已读原文…';
+  try {
+    const response = await fetch('/api/analyze', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: request.signal,
+      body: JSON.stringify(Reader.requestFor(book, message))
+    });
+    const data = await response.json();
+    if (pending !== request) return;
+    if (!response.ok) throw new Error(data.error || '请求失败，请重试。');
+    if (data.status === 'insufficient') {
+      box.textContent = '目前我们还不知道，已读的内容中暂时没有提到。';
+      return;
+    }
+    const cited = data.citations;
+    if (!['answered', 'evidence_found'].includes(data.status) || !Array.isArray(cited) ||
+        !cited.length || !cited.every(item => typeof item?.quote === 'string' && Reader.validSource(item, book.chapters, limit)) ||
+        (data.status === 'answered' && (typeof data.answer !== 'string' || !data.answer.trim() ||
+          !cited.some(item => item.quote.includes(data.answer))))) {
+      throw new Error('无法在已读原文中核对回答。');
+    }
+    box.replaceChildren(element('strong', data.status === 'answered' ? data.answer : `找到 ${cited.length} 处相关原文`));
+    for (const source of cited) box.appendChild(citation(source));
+    renderPeople(Array.isArray(data.people) ? data.people : []);
+  } catch (error) {
+    if (pending === request) box.textContent = '暂时无法回答。' + error.message;
+  } finally {
+    if (pending === request) {
+      $('#ask').disabled = false;
+      $('#ask').removeAttribute('aria-busy');
+      pending = null;
+    }
+  }
+}
+
+function changeBook() {
+  $('#question').value = '';
+  showTitles = false;
+  go(Library.book.current);
+}
+
+async function init() {
+  await Library.open({ id: sampleId, name: '雾中灯塔', chapters: sample });
+  preferences();
+  render();
+  for (const button of document.querySelectorAll('.mobile-nav button')) {
+    button.onclick = () => { panel(button.dataset.panel); window.scrollTo(0, 0); };
+  }
+  $('#bookSelect').onchange = event => { Library.select(event.target.value); changeBook(); };
+  $('#toggleTitles').onclick = () => { showTitles = !showTitles; renderNavigation(); };
+  $('#prev').onclick = () => go(Library.book.current - 1);
+  $('#next').onclick = () => go(Library.book.current + 1);
+  $('#markRead').onclick = () => {
+    const book = Library.book;
+    if (book.current !== book.readThrough) return;
+    Reader.setProgress(book, Reader.paragraphs(book.chapters[book.current]).length);
+    render();
+  };
+  $('#paragraphLimit').onchange = event => {
+    const book = Library.book;
+    const value = Number(event.target.value);
+    if (book.current < book.readThrough && !confirm('调整已读位置会撤回此后的已读标记。确定调整吗？')) {
+      event.target.value = String(Reader.progress(book).paragraph);
+      return;
+    }
+    Reader.setProgress(book, value);
+    render();
+  };
+  $('#askForm').onsubmit = ask;
+  $('#question').onkeydown = event => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !$('#ask').disabled) {
+      event.preventDefault();
+      $('#askForm').requestSubmit();
+    }
+  };
+  $('#importBtn').disabled = false;
+  $('#importBtn').onclick = () => $('#fileInput').click();
+  $('#fileInput').onchange = async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    event.target.value = '';
+    $('#importBtn').disabled = true;
+    notify('正在本机解析书籍…');
+    try {
+      await Library.add(file);
+      notify('');
+      changeBook();
+    } catch (error) { notify('导入失败。' + error.message); }
+    finally { $('#importBtn').disabled = false; }
+  };
+  for (const [selector, delta] of [['#smaller', -2], ['#larger', 2]]) {
+    $(selector).onclick = () => {
+      Library.settings.fontSize = Math.max(15, Math.min(29, (Library.settings.fontSize || 19) + delta));
+      preferences(); save();
+    };
+  }
+  $('#night').onclick = () => { Library.settings.night = !Library.settings.night; preferences(); save(); };
+  const response = await fetch('/api/config');
+  if (!response.ok) throw new Error('无法读取问答配置。');
+  config = await response.json();
+  const mode = config.provider === 'evidence'
+    ? (config.retriever === 'fastapi' ? 'FastAPI 本机检索' : '本机原文检索')
+    : (config.provider === 'agentarts' ? 'AgentArts' : 'DeepSeek') + ' · 发送问题和已读片段';
+  $('#mode').textContent = mode;
+  $('#ask').disabled = false;
+}
+
+init().catch(() => notify('阅读器加载不完整，请确认本地服务已启动后刷新。'));

@@ -6,11 +6,11 @@ const { lookup, answer } = require('./providers');
 
 const files = new Map([
   ['/', 'index.html'], ['/index.html', 'index.html'], ['/styles.css', 'styles.css'],
-  ['/app.js', 'app.js'], ['/reader.js', 'reader.js'], ['/library.js', 'library.js'],
+  ['/app.js', 'app.js'], ['/reader.js', 'reader.js'], ['/library.js', 'library.js'], ['/coast.svg', 'coast.svg'],
   ['/pdf.mjs', 'node_modules/pdfjs-dist/build/pdf.min.mjs'],
   ['/pdf.worker.mjs', 'node_modules/pdfjs-dist/build/pdf.worker.min.mjs']
 ]);
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.mjs': 'text/javascript' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.mjs': 'text/javascript', '.svg': 'image/svg+xml' };
 
 function sendJson(res, status, value) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
