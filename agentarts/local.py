@@ -30,7 +30,8 @@ def extract(context):
         pattern = CLOCK
     elif not re.search(r"什么|哪里|在哪|谁|哪儿", question):
         return {"status": "insufficient"}
-    stem = QUANTITY.sub("", question)
+    # Keep fragments on either side of the quantity separate, e.g. 亮起 / 几盏 / 灯.
+    stem = QUANTITY.sub(" ", question)
     stem = re.sub(r"里写了|谁", "", stem)
     stem = re.sub(r"(发现|看到|拿走|看见|写着|记载|说了)", r" \1 ", stem)
     anchors = [s for s in STOP.split(stem) if s]

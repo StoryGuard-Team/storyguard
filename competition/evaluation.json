@@ -1,0 +1,91 @@
+{
+  "environment": "loopback HTTP / Node + FastAPI + local extraction",
+  "stories": 8,
+  "requests": 32,
+  "prematureChapter": 8,
+  "prematureParagraph": 0,
+  "correctWithSource": 8,
+  "withheldOnRewind": 8,
+  "rows": [
+    {
+      "story": "潮汐",
+      "message": "海水每小时退去多少米？",
+      "expected": "三米",
+      "chapterOnly": true,
+      "paragraphOnly": false,
+      "after": "三米",
+      "citation": "2.2",
+      "rewind": "insufficient"
+    },
+    {
+      "story": "站钟",
+      "message": "这座钟每小时慢几分钟？",
+      "expected": "两分钟",
+      "chapterOnly": true,
+      "paragraphOnly": false,
+      "after": "两分钟",
+      "citation": "2.2",
+      "rewind": "insufficient"
+    },
+    {
+      "story": "信箱",
+      "message": "箱子里有几封信？",
+      "expected": "七封",
+      "chapterOnly": true,
+      "paragraphOnly": false,
+      "after": "七封",
+      "citation": "2.2",
+      "rewind": "insufficient"
+    },
+    {
+      "story": "远航",
+      "message": "小船航行了几天？",
+      "expected": "十二天",
+      "chapterOnly": true,
+      "paragraphOnly": false,
+      "after": "十二天",
+      "citation": "2.2",
+      "rewind": "insufficient"
+    },
+    {
+      "story": "山路",
+      "message": "山路全长多少公里？",
+      "expected": "十五公里",
+      "chapterOnly": true,
+      "paragraphOnly": false,
+      "after": "十五公里",
+      "citation": "2.2",
+      "rewind": "insufficient"
+    },
+    {
+      "story": "花房",
+      "message": "花房里有几朵花？",
+      "expected": "九朵",
+      "chapterOnly": true,
+      "paragraphOnly": false,
+      "after": "九朵",
+      "citation": "2.2",
+      "rewind": "insufficient"
+    },
+    {
+      "story": "手记",
+      "message": "手记共有多少页？",
+      "expected": "128页",
+      "chapterOnly": true,
+      "paragraphOnly": false,
+      "after": "128页",
+      "citation": "2.2",
+      "rewind": "insufficient"
+    },
+    {
+      "story": "旧桥",
+      "message": "桥上亮起几盏灯？",
+      "expected": "六盏",
+      "chapterOnly": true,
+      "paragraphOnly": false,
+      "after": "六盏",
+      "citation": "2.2",
+      "rewind": "insufficient"
+    }
+  ]
+}

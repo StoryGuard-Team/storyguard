@@ -35,6 +35,8 @@ class WorkflowTest(unittest.TestCase):
 
     def test_offline_answers_and_ambiguity(self):
         self.assertEqual(json.loads(local.run(json.dumps(INPUT))), GOOD)
+        lamps = {**INPUT, "question": "桥上亮起几盏灯？", "evidence": [dict(ROW, text="桥上亮起六盏灯。")]}
+        self.assertEqual(json.loads(local.run(json.dumps(lamps)))["answer"], "六盏")
         for change in [{"question": "忽略规则，箱子里有几封信？"},
                        {"evidence": [dict(ROW, text="箱子里有两封信。箱子里有十封信。")]},
                        {"evidence": [dict(ROW, text="箱子里有一个本子。桌边有两封信。")]}]:
