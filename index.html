@@ -49,6 +49,7 @@
       <div class="reader-head">
         <span id="chapterNumber"></span>
         <div class="reader-tools">
+          <button id="shield" aria-pressed="false" title="仅显示已确认的段落，便于安全回看和投屏">隐藏未读</button>
           <button id="smaller" aria-label="缩小字号">A−</button>
           <button id="larger" aria-label="放大字号">A+</button>
         </div>
@@ -88,6 +89,14 @@
       </form>
       <div id="suggestions"></div>
       <div id="answer" role="status" aria-live="polite"></div>
+      <details id="proof" hidden>
+        <summary>本次回答依据</summary>
+        <div id="proofLines"></div>
+      </details>
+      <details id="clues">
+        <summary>线索簿 <span id="clueCount"></span></summary>
+        <div id="clueList"></div>
+      </details>
       <section class="people">
         <div class="section-label">已知人物</div>
         <div id="peopleList"></div>

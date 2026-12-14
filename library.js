@@ -22,7 +22,9 @@ const Library = (() => {
     const through = inRange(saved.readThrough, book.chapters.length);
     const next = book.chapters[through];
     const partial = next ? inRange(saved.partial, Reader.paragraphs(next).length - 1) : 0;
-    return { ...book, current: inRange(saved.current, book.chapters.length - 1), readThrough: through, partial };
+    const clues = Array.isArray(saved.clues) ? saved.clues.filter(p => Number.isInteger(p?.chapter) &&
+      Number.isInteger(p?.paragraph) && p.chapter > 0 && p.paragraph > 0).slice(0, 100) : [];
+    return { ...book, current: inRange(saved.current, book.chapters.length - 1), readThrough: through, partial, clues };
   }
 
   function legacyPage(id) {
@@ -37,8 +39,8 @@ const Library = (() => {
 
   function save() {
     state.activeId = current.id;
-    state.positions = Object.fromEntries(books.map(({ id, current, readThrough, partial }) =>
-      [id, { current, readThrough, partial }]));
+    state.positions = Object.fromEntries(books.map(({ id, current, readThrough, partial, clues }) =>
+      [id, { current, readThrough, partial, clues }]));
     try { localStorage.setItem(key, JSON.stringify(state)); }
     catch { temporary = true; }
     return !temporary;

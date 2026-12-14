@@ -54,6 +54,9 @@ function resetAnswers() {
   pending?.abort();
   pending = null;
   $('#answer').replaceChildren();
+  $('#proof').hidden = true;
+  $('#proof').open = false;
+  $('#proofLines').replaceChildren();
   $('#ask').disabled = !config;
   $('#ask').removeAttribute('aria-busy');
   renderPeople([]);
@@ -66,11 +69,14 @@ function chapterName(title) {
 function renderNavigation() {
   const b = Library.book;
   const nav = $('#chapters');
+  const visibleChapter = Reader.progress(b).chapter;
   nav.replaceChildren();
   const nodes = document.createDocumentFragment();
   b.chapters.forEach((chapter, i) => {
     const current = i === b.current;
-    const hidden = !showTitles && !current && i >= b.readThrough && !(i === b.readThrough && b.partial);
+    const hidden = Library.settings.shield
+      ? i + 1 > visibleChapter
+      : !showTitles && !current && i >= b.readThrough && !(i === b.readThrough && b.partial);
     const button = element('button', '', 'chapter-item');
     const title = hidden ? '第 ' + (i + 1) + ' 章' : chapterName(chapter.title);
     button.append(element('span', String(i + 1).padStart(2, '0')), element('b', title));
@@ -85,6 +91,7 @@ function renderNavigation() {
   if (active && nav.clientHeight) nav.scrollTop = active.offsetTop - nav.clientHeight / 2;
   $('#toggleTitles').textContent = showTitles ? '隐藏未读标题' : '显示未读标题';
   $('#toggleTitles').setAttribute('aria-pressed', showTitles);
+  $('#toggleTitles').hidden = !!Library.settings.shield;
 }
 
 function render() {
@@ -94,6 +101,9 @@ function render() {
   const parts = Reader.paragraphs(chapter);
   const limit = Reader.progress(b);
   const here = limit.chapter === index + 1 ? limit.paragraph : 0;
+  const shield = !!Library.settings.shield;
+  $('#shield').setAttribute('aria-pressed', shield);
+  $('#shield').textContent = shield ? '显示全文' : '隐藏未读';
   resetAnswers();
   $('#bookSelect').replaceChildren(...Library.books.map(item => new Option(item.name, item.id)));
   $('#bookSelect').value = b.id;
@@ -101,7 +111,7 @@ function render() {
   $('#bookCount').textContent = Library.books.length + ' 本';
   $('#bookInfo').textContent = (b.id === sampleId ? '示例小说' : '本地导入') + ' · ' + b.chapters.length + ' 章';
   $('#chapterLabel').textContent = '第 ' + (index + 1) + ' 章';
-  $('#chapterTitle').textContent = chapterName(chapter.title);
+  $('#chapterTitle').textContent = shield && !here ? '未读章节' : chapterName(chapter.title);
   $('#chapterNumber').textContent = `${index + 1} / ${b.chapters.length}`;
   $('#progressText').textContent = `${b.readThrough} / ${b.chapters.length} 章`;
   $('#progressBar').max = b.chapters.length;
@@ -117,20 +127,27 @@ function render() {
     p.id = 'paragraph-' + (i + 1);
     p.dataset.number = i + 1;
     if (i + 1 === here) p.classList.add('boundary');
-    content.appendChild(p);
+    if (!shield || i < here) content.appendChild(p);
     options.appendChild(new Option('第 ' + (i + 1) + ' 段', String(i + 1)));
   });
+  if (shield && here < parts.length) {
+    const reveal = element('button', '未读正文已隐藏，点击继续阅读', 'reveal');
+    reveal.onclick = () => $('#shield').click();
+    content.appendChild(reveal);
+  }
   $('#chapterText').replaceChildren(content);
   limitSelect.append(options);
   limitSelect.value = String(here);
-  limitSelect.disabled = index > b.readThrough;
+  limitSelect.disabled = shield || index > b.readThrough;
   $('#prev').disabled = index === 0;
   $('#next').disabled = index === b.chapters.length - 1;
-  $('#markRead').disabled = index !== b.readThrough;
+  $('#markRead').disabled = shield || index !== b.readThrough;
   $('#markRead').textContent = index < b.readThrough ? '✓ 本章已读完' : '标记本章已读';
   $('#markHint').textContent = index > b.readThrough ? `请先按顺序读完第 ${b.readThrough + 1} 章。`
     : index < b.readThrough ? '回看时，回答范围会随当前章节收紧。' : '翻页不会自动增加已读进度。';
+  if (shield) $('#markHint').textContent = '仅显示已确认的正文。要更新进度，请先显示全文。';
   renderNavigation();
+  renderClues();
   $('#suggestions').replaceChildren();
   if (limit.chapter && b.id === sampleId) {
     const prompts = ['顾舟发现了什么？', '值班记录里写了什么？'];
@@ -147,11 +164,64 @@ function render() {
 function go(index) {
   const book = Library.book;
   if (index < 0 || index >= book.chapters.length) return;
+  if (index < book.current) $('#question').value = '';
   book.current = index;
   panel('reading');
   render();
   $('.reader').scrollTop = 0;
   window.scrollTo(0, 0);
+}
+
+function renderClues() {
+  const b = Library.book;
+  const limit = Reader.progress(b);
+  const list = $('#clueList');
+  list.replaceChildren();
+  for (const p of b.clues) {
+    if (p.chapter > limit.chapter || (p.chapter === limit.chapter && p.paragraph > limit.paragraph)) continue;
+    const quote = Reader.paragraphs(b.chapters[p.chapter - 1])[p.paragraph - 1];
+    if (!quote) continue;
+    const row = element('div', '', 'clue');
+    const remove = element('button', '移除', 'remove');
+    remove.onclick = () => toggleClue(p);
+    row.append(citation({ ...p, quote }), remove);
+    list.appendChild(row);
+  }
+  $('#clueCount').textContent = list.childElementCount + ' 条可见';
+  if (!list.childElementCount) list.textContent = '在回答下收藏原文。回看前文时，后面的线索会自动隐藏。';
+}
+
+function savedClue(item) {
+  return Library.book.clues.findIndex(p => p.chapter === item.chapter && p.paragraph === item.paragraph);
+}
+
+function toggleClue(item) {
+  const b = Library.book;
+  const index = savedClue(item);
+  if (index !== -1) b.clues.splice(index, 1);
+  else {
+    if (b.clues.length >= 100) return notify('每本书最多收藏 100 段，请先移除部分线索。');
+    b.clues.unshift({ chapter: item.chapter, paragraph: item.paragraph });
+  }
+  for (const button of document.querySelectorAll('#answer .pin')) {
+    const active = savedClue({ chapter: Number(button.dataset.chapter), paragraph: Number(button.dataset.paragraph) }) !== -1;
+    button.textContent = active ? '已收藏 · 取消' : '＋ 收藏线索';
+    button.setAttribute('aria-pressed', active);
+  }
+  save();
+  renderClues();
+}
+
+function renderProof(request, data) {
+  const count = request.chapters.reduce((n, chapter) => n + Reader.paragraphs(chapter).length, 0);
+  const cloud = { agentarts: 'AgentArts', deepseek: 'DeepSeek' }[data.mode];
+  const service = config.retriever === 'fastapi' ? 'FastAPI' : 'Node';
+  $('#proofLines').replaceChildren(
+    element('div', '已发送至本机：' + count + ' 段，止于第 ' + request.max_read_chapter + ' 章第 ' + request.max_read_paragraph + ' 段'),
+    element('div', service + ' 检索 · 核对通过 ' + (data.citations?.length || 0) + ' 条引用'),
+    element('div', cloud ? '已调用 ' + cloud + '，发送问题和候选原文' : '未调用云模型')
+  );
+  $('#proof').hidden = false;
 }
 
 function citation(item) {
@@ -213,14 +283,16 @@ async function ask(event) {
   $('#ask').setAttribute('aria-busy', 'true');
   box.textContent = '正在查找已读原文…';
   try {
+    const payload = Reader.requestFor(book, message);
     const response = await fetch('/api/analyze', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: request.signal,
-      body: JSON.stringify(Reader.requestFor(book, message))
+      body: JSON.stringify(payload)
     });
     const data = await response.json();
     if (pending !== request) return;
     if (!response.ok) throw new Error(data.error || '请求失败，请重试。');
     if (data.status === 'insufficient') {
+      renderProof(payload, data);
       box.textContent = '目前我们还不知道，已读的内容中暂时没有提到。';
       return;
     }
@@ -231,8 +303,17 @@ async function ask(event) {
           !cited.some(item => item.quote.includes(data.answer))))) {
       throw new Error('无法在已读原文中核对回答。');
     }
+    renderProof(payload, data);
     box.replaceChildren(element('strong', data.status === 'answered' ? data.answer : `找到 ${cited.length} 处相关原文`));
-    for (const source of cited) box.appendChild(citation(source));
+    for (const source of cited) {
+      const active = savedClue(source) !== -1;
+      const pin = element('button', active ? '已收藏 · 取消' : '＋ 收藏线索', 'pin');
+      pin.dataset.chapter = source.chapter;
+      pin.dataset.paragraph = source.paragraph;
+      pin.setAttribute('aria-pressed', active);
+      pin.onclick = () => toggleClue(source);
+      box.append(citation(source), pin);
+    }
     renderPeople(Array.isArray(data.people) ? data.people : []);
   } catch (error) {
     if (pending === request) box.textContent = '暂时无法回答。' + error.message;
@@ -260,6 +341,12 @@ async function init() {
   }
   $('#bookSelect').onchange = event => { Library.select(event.target.value); changeBook(); };
   $('#toggleTitles').onclick = () => { showTitles = !showTitles; renderNavigation(); };
+  $('#shield').onclick = () => {
+    Library.settings.shield = !Library.settings.shield;
+    showTitles = false;
+    $('#question').value = '';
+    render();
+  };
   $('#prev').onclick = () => go(Library.book.current - 1);
   $('#next').onclick = () => go(Library.book.current + 1);
   $('#markRead').onclick = () => {
@@ -275,6 +362,7 @@ async function init() {
       event.target.value = String(Reader.progress(book).paragraph);
       return;
     }
+    if (value < Reader.progress(book).paragraph && book.current + 1 === Reader.progress(book).chapter) $('#question').value = '';
     Reader.setProgress(book, value);
     render();
   };

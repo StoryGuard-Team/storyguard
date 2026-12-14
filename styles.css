@@ -162,3 +162,14 @@ textarea::placeholder { color: var(--muted); }
   .reader-foot { margin-top: 20px; }
 }
 @media (max-width: 355px) { #importBtn svg { display: none; } .brand { font-size: 18px; } }
+#shield { font: 13px "Microsoft YaHei", sans-serif; padding: 0 11px; color: var(--green); }
+#shield[aria-pressed=true] { background: var(--tint); border-color: var(--green); }
+.reveal { width: 100%; padding: 20px 10px; font: 14px "Microsoft YaHei", sans-serif; color: var(--green); border: 1px dashed var(--green); border-radius: 10px; background: var(--tint); }
+.assistant details { margin-top: 16px; color: var(--muted); font-size: 13px; }
+.assistant summary { cursor: pointer; padding: 6px 0; color: var(--green); font-weight: 600; }
+#proofLines { padding: 10px 12px; line-height: 1.9; border-radius: 10px; background: var(--tint); }
+#clues { border-top: 1px solid var(--line); padding-top: 10px; }
+#clueCount { float: right; color: var(--muted); font-weight: 400; font-size: 12px; }
+.remove, .pin { padding: 3px 6px; display: block; margin: -6px 0 5px auto; font-size: 13px; color: var(--green); }
+.people { margin-top: 12px; }
+@media (max-width: 420px) { #chapterNumber::before { display: none; } }
