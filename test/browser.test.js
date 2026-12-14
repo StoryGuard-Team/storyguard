@@ -4,9 +4,14 @@ const { once } = require('node:events');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
 const { createServer } = require('../server');
+const { startFastApi } = require('../scripts/fastapi');
 
 test('reader: local answers, paragraph limits, book switching, import and small screens', { timeout: 60000 }, async t => {
-  const server = createServer({ provider: 'evidence', retriever: 'local' });
+  const fastapi = process.env.STORYGUARD_TEST_RETRIEVER === 'fastapi' ? await startFastApi() : null;
+  if (fastapi) t.after(fastapi.stop);
+  const server = createServer({
+    provider: 'evidence', retriever: fastapi ? 'fastapi' : 'local', port: fastapi?.port
+  });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }));
@@ -31,6 +36,7 @@ test('reader: local answers, paragraph limits, book switching, import and small 
   };
   await page.goto(origin);
   await $('#ask:enabled').waitFor();
+  assert.equal(await text('#mode'), fastapi ? 'FastAPI 本机检索' : '本机原文检索');
   await shot('initial');
   assert.match(await text('#scope'), /尚未确认/);
   assert.doesNotMatch(await text('#chapters'), /潮汐线/);

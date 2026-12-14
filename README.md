@@ -24,22 +24,24 @@ npm start
 
 ## 使用 Python 检索
 
-默认用 Node 检索，无须启动 Python。需要三方联调时，在第一个终端按 [FastAPI 说明](storyguard/backend/README.md) 启动服务。也可以在仓库根目录运行下列 PowerShell 命令。
+默认用 Node 检索，无须启动 Python。需要三方联调时，在仓库根目录使用以下 PowerShell 命令。前两行只需在首次安装或更新依赖时执行。
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -r storyguard/backend/requirements.txt
-.\.venv\Scripts\python -m uvicorn main:app --app-dir storyguard/backend --host 127.0.0.1 --port 8000
+npm run start:full
 ```
 
-第二个终端从仓库根目录启动网页。
+`npm run start:full` 同时启动阅读器和 FastAPI，自动分配一个本机检索端口，终端显示文档地址。按 Ctrl+C 一起停止。默认优先使用仓库根目录的 `.venv`，也可以用 `STORYGUARD_PYTHON` 指定解释器。
+
+如果已有独立的 [FastAPI 服务](storyguard/backend/README.md)，可另开终端启动网页。
 
 ```powershell
 $env:STORYGUARD_RETRIEVER = "fastapi"
 npm start
 ```
 
-网页显示“FastAPI 本机检索”时，Node 会向 `127.0.0.1:8000/api/reader-evidence` 转交已读段落，逐条核实返回的章、段和原文。服务中断时返回 503。可通过 `FASTAPI_PORT` 设置其他本机端口。
+独立服务的默认地址是 `127.0.0.1:8000`，通过 `FASTAPI_PORT` 可指定其他端口。Node 向 `/api/reader-evidence` 转交已读段落，逐条核实返回的章、段和原文。独立服务中断时返回 503。
 
 ## 可选模型
 
@@ -56,6 +58,8 @@ AgentArts 沿用队友的 IAM 调用方式。按[签名 SDK 说明](https://supp
 启用云模型会把问题和命中的已读原文发往外部服务，可能产生费用。无匹配不调用模型。回答必须是引用中的连续原文，人物必须出现在对应句子里。无法核实的回答会被拒绝。引用可核对，仍需读者自行判断上下文。当前没有通用人物关系推断或跨设备同步。
 
 ## 验证与协作
+
+安装 Node、Python 依赖后，运行 `npm run check` 可以一次检查 Python、Node、HTTP 和两种检索模式下的浏览器流程。也可以逐项执行。
 
 ```powershell
 npm test

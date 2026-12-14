@@ -1,27 +1,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { spawn } = require('node:child_process');
+const { startFastApi } = require('../scripts/fastapi');
 const { once } = require('node:events');
-const path = require('node:path');
 const { createServer } = require('../server');
 const { analyze } = require('../analysis');
 
 test('real HTTP: browser contract → Node → FastAPI, including rewinds and outages', { timeout: 30000 }, async t => {
-  const child = spawn(process.env.STORYGUARD_PYTHON || 'python',
-    ['-m', 'uvicorn', 'main:app', '--host', '127.0.0.1', '--port', '0'], {
-      cwd: path.join(__dirname, '..', 'storyguard', 'backend'), windowsHide: true
-    });
-  t.after(() => { if (child.exitCode === null && !child.killed) child.kill(); });
-  const port = await new Promise((resolve, reject) => {
-    let log = '';
-    child.on('error', reject);
-    child.on('exit', () => reject(new Error('FastAPI 启动失败，请检查 Python 和依赖。' + log)));
-    child.stderr.setEncoding('utf8').on('data', line => {
-      log += line;
-      const match = log.match(/Uvicorn running on http:\/\/127\.0\.0\.1:(\d+)/);
-      if (match) resolve(Number(match[1]));
-    });
-  });
+  const { child, port, stop } = await startFastApi();
+  t.after(stop);
   const server = createServer({ provider: 'evidence', retriever: 'fastapi', port });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -52,7 +38,7 @@ test('real HTTP: browser contract → Node → FastAPI, including rewinds and ou
   const fixture = await fetch(`http://127.0.0.1:${port}/allowed-content?chapter=4&paragraph=1`);
   assert.equal((await fixture.json()).count, 3);
   const exited = once(child, 'exit');
-  child.kill();
+  stop();
   await exited;
   const unavailable = await send({ message: '顾舟', chapters, max_read_chapter: 1 });
   assert.equal(unavailable.status, 503);

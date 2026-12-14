@@ -84,9 +84,9 @@ function createServer({
   });
 }
 
-function start() {
+function start(config) {
   const port = Number(process.env.PORT || 3000);
-  const server = createServer();
+  const server = createServer(config);
   server.listen(port, '127.0.0.1', () => console.log(`StoryGuard · http://localhost:${server.address().port}`));
   return server;
 }
