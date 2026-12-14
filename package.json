@@ -8,6 +8,7 @@
     "start:agent": "node scripts/fastapi.js --agent",
     "check": "node scripts/check.js",
     "evaluate": "node scripts/evaluate.js",
+    "test:acceptance": "node --test test/acceptance.test.js",
     "test": "node --test test/analysis.test.js test/api.test.js test/reader.test.js",
     "test:integration": "node --test test/integration.test.js",
     "test:browser": "node --test test/browser.test.js"

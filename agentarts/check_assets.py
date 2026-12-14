@@ -5,13 +5,14 @@ from zipfile import ZipFile
 
 import yaml
 
-from build_assets import ROOT, managed, read, workflow
+from build_assets import ROOT, acceptance_page, managed, read, workflow
 import local
 import prepare
 import verify
 
 
 def check():
+    assert read("acceptance.html") == acceptance_page()
     doc = yaml.safe_load(read("storyguard.yml"))
     assert doc == workflow(), "Regenerate storyguard.yml from the reviewed sources"
     graph = doc["workflow"]["graph"]

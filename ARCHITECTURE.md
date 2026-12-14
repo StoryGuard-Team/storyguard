@@ -15,7 +15,7 @@ Node（server.js）
   providers.js
       ├─ local     本机词项匹配
       ├─ fastapi   POST /api/reader-evidence → 核对返回的段落
-      └─ 有匹配后可选用 DeepSeek 或 AgentArts 摘录答案
+      └─ 有匹配后可选用本机规则、DeepSeek 或 AgentArts 摘录答案
       │
       ▼
 原文引用、已核验人物或证据不足
@@ -52,7 +52,7 @@ Node（server.js）
 
 | 响应字段 | 约定 |
 | --- | --- |
-| `mode` | `evidence`、`deepseek` 或 `agentarts` |
+| `mode` | `evidence`、`extractive`、`deepseek` 或 `agentarts`。无匹配时直接返回 `evidence` |
 | `status` | `insufficient` 没有可用证据、`evidence_found` 有相关段落、`answered` 已核对摘录 |
 | `answer` | 本机检索说明或模型选择的连续原文 |
 | `evidence` | 最多三条检索结果，含 `chapter`、`paragraph`、`text` |
@@ -67,7 +67,9 @@ Node（server.js）
 
 Node 还兼容 `POST /api/reader-evidence`。该接口接受章、段、问题和带位置的段落数组，只返回引用，不调用模型。直接部署 Python 服务时需同步升级，旧版“最近读到的原文”不能当成命中证据。
 
-只有命中原文且显式启用云服务时才调用模型。模型需返回 `{"status":"insufficient"}`，或以下形式的 JSON。
+`MODEL_PROVIDER=extractive` 在本机用 Python 规则做逐字摘录。`start-demo.cmd` 采用 Node 检索，`npm.cmd run start:agent` 采用 FastAPI 检索。两种入口都固定使用本机抽取。浏览器的“隐藏未读”支持临时展开单段，下次确认才更新上限。
+
+只有命中原文且显式启用云服务时才调用模型。`AGENTARTS_KIND=workflow` 使用 `inputs.payload` 字符串，字段为 `question`、已读上限 `limit` 和 `evidence`。归一化后交给模型，逐字核验后只接收成功结束的结果。`AGENTARTS_KIND=agent` 沿用单智能体的 `query`。接线与示例见 [AgentArts 说明](agentarts/README.md)。模型需返回 `{"status":"insufficient"}`，或以下形式的 JSON。
 
 ```json
 {

@@ -78,6 +78,13 @@ def managed(environment, provider, model):
             "identity_configuration": {"authorizer_type": "IAM"}}
 
 
+def acceptance_page():
+    assets = {"prepare": read("prepare.py"), "verify": read("verify.py"), "prompt": read("prompt.txt"),
+              "examples": json.loads(read("examples.json"))}
+    encoded = json.dumps(assets, ensure_ascii=False).replace("<", "\\u003c")
+    return read("acceptance.template.html").replace("__STORYGUARD_ASSETS__", encoded)
+
+
 def build():
     import yaml
 
@@ -100,7 +107,8 @@ def build():
             info.create_system = 3
             info.external_attr = 0o100644 << 16
             archive.writestr(info, read(file).encode(), compress_type=ZIP_DEFLATED)
-    print("storyguard.yml + storyguard-reader.zip")
+    (ROOT / "acceptance.html").write_bytes(acceptance_page().encode())
+    print("storyguard.yml + storyguard-reader.zip + acceptance.html")
 
 
 if __name__ == "__main__":

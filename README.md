@@ -6,6 +6,8 @@
 
 ## 快速启动
 
+**参赛演示**　[作品说明与实测](competition/README.md) · [AgentArts 导入与验收](agentarts/README.md)。Windows 已安装 Node.js 和 Python 3.9+ 时，解压后双击 `start-demo.cmd` 即可启动本机摘录版，随后打开 http://localhost:3000 。这个入口使用 Node 检索和 Python 规则，示例书与 TXT 无需下载依赖。完整演示视频使用下文的 FastAPI 版 `npm.cmd run start:agent`。
+
 推荐 Node.js 22.13+。在仓库根目录运行以下命令，打开 [本地阅读器](http://localhost:3000)。
 
 **Windows PowerShell** 请使用 `npm.cmd`。如果输入 `npm` 时提示“无法加载 npm.ps1”，使用下面的命令即可，无需修改执行策略。
