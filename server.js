@@ -1,73 +1,93 @@
-const http = require('http');
-const fs = require('fs');
-const path = require('path');
-const { spawn } = require('child_process');
-const { analyze } = require('./analysis');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { InputError, prepare, preparePassages } = require('./analysis');
+const { lookup, answer } = require('./providers');
 
-const root = __dirname;
-const port = Number(process.env.PORT || 3000);
-const provider = process.env.MODEL_PROVIDER || 'evidence';
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const files = new Map([
+  ['/', 'index.html'], ['/index.html', 'index.html'], ['/styles.css', 'styles.css'],
+  ['/app.js', 'app.js'], ['/reader.js', 'reader.js'], ['/library.js', 'library.js'],
+  ['/pdf.mjs', 'node_modules/pdfjs-dist/build/pdf.min.mjs'],
+  ['/pdf.worker.mjs', 'node_modules/pdfjs-dist/build/pdf.worker.min.mjs']
+]);
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.mjs': 'text/javascript' };
 
-function json(res, status, data) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-  res.end(JSON.stringify(data));
+function sendJson(res, status, value) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(value));
 }
 
-async function answer(input) {
-  const result = analyze(input);
-  if (provider === 'agentarts' && result.status === 'evidence_found') {
-    if (!process.env.HUAWEICLOUD_SDK_AK || !process.env.HUAWEICLOUD_SDK_SK) throw new Error('未配置华为云 IAM 访问密钥');
-    const citations = result.evidence.map((p, i) => `[${i + 1}] 第${p.chapter}章第${p.paragraph}段：${p.text}`).join('\n');
-    const query = `阅读上限第${input.max_read_chapter}章。仅根据下面的已读原文回答，不得推测后续情节或编造引用；证据不足则回答无法确认。\n问题：${input.message}\n已读原文：\n${citations}`;
-    const answer = await new Promise((resolve, reject) => {
-      const child = spawn(process.env.STORYGUARD_PYTHON || 'python', [path.join(root, 'agentarts_client.py')], { env: process.env, stdio: ['pipe', 'pipe', 'pipe'] });
-      let output = '', error = '';
-      child.stdout.on('data', chunk => { output += chunk; if (output.length > 500000) child.kill(); });
-      child.stderr.on('data', chunk => { error += chunk; if (error.length > 10000) child.kill(); });
-      child.on('error', reject);
-      child.on('close', code => {
-        if (code !== 0) return reject(new Error(error.trim() || 'AgentArts 调用失败'));
-        try { resolve(JSON.parse(output).answer); } catch { reject(new Error('AgentArts 返回内容无法解析')); }
-      });
-      child.stdin.end(JSON.stringify({ query }));
-    });
-    return { ...result, mode: 'agentarts', answer };
+async function readJson(req) {
+  if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+    throw new InputError('请提交 JSON。', 415);
   }
-  if (provider !== 'deepseek' || result.status !== 'evidence_found') return result;
-  const key = process.env.DEEPSEEK_API_KEY;
-  if (!key) throw new Error('未设置 DEEPSEEK_API_KEY');
-  const citations = result.evidence.map((p, i) => `[${i + 1}] 第${p.chapter}章第${p.paragraph}段：${p.text}`).join('\n');
-  const response = await fetch('https://api.deepseek.com/chat/completions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-    body: JSON.stringify({ model: 'deepseek-chat', temperature: 0, max_tokens: 450, messages: [
-      { role: 'system', content: '你是 StoryGuard。仅凭用户问题和提供的已读原文回答。不得使用模型记忆、推测后续剧情、暗示反转或编造证据。证据不足时说“截至当前阅读位置无法确认”。回答简短，引用仅可使用提供的编号。' },
-      { role: 'user', content: `问题：${input.message}\n已读证据：\n${citations}\n请根据证据回答。` }
-    ] })
+  const chunks = [];
+  let bytes = 0;
+  const max = 12 * 1024 * 1024;
+  if (Number(req.headers['content-length']) > max) throw new InputError('已读正文超过 12 MB，请分卷导入。', 413);
+  for await (const chunk of req) {
+    bytes += chunk.length;
+    if (bytes > max) throw new InputError('已读正文超过 12 MB，请分卷导入。', 413);
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw new InputError('请求格式有误。');
+  }
+}
+
+function createServer({
+  provider = process.env.MODEL_PROVIDER || 'evidence',
+  retriever = process.env.STORYGUARD_RETRIEVER || 'local',
+  port = Number(process.env.FASTAPI_PORT || 8000)
+} = {}) {
+  const config = { provider, retriever, port };
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('FASTAPI_PORT 无效');
+  return http.createServer(async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
+    const route = req.url.split('?')[0];
+    const host = req.headers.host || '';
+    if (!/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host) ||
+        (req.headers.origin && req.headers.origin !== 'http://' + host)) {
+      return sendJson(res, 403, { error: '仅支持本机同源访问。' });
+    }
+    if (req.method === 'GET' && route === '/api/config') {
+      return sendJson(res, 200, { retriever, provider });
+    }
+    if (req.method === 'POST' && ['/api/analyze', '/api/reader-evidence'].includes(route)) {
+      try {
+        const input = await readJson(req);
+        if (route === '/api/reader-evidence') {
+          const excerpts = await lookup(preparePassages(input), config);
+          return sendJson(res, 200, {
+            label: excerpts.length ? '与提问用词匹配的已读原文' : '已读原文中没有匹配内容',
+            status: excerpts.length ? 'evidence_found' : 'insufficient', excerpts
+          });
+        }
+        const result = await answer(prepare(input), config);
+        return sendJson(res, 200, result);
+      } catch (error) {
+        if (error instanceof InputError) return sendJson(res, error.status, { error: error.message });
+        return sendJson(res, 502, { error: '服务暂时不可用，或返回内容无法在已读原文中核对。' });
+      }
+    }
+    const file = files.get(route);
+    if (req.method !== 'GET' || !file) return sendJson(res, 404, { error: '未找到资源。' });
+    fs.readFile(path.join(__dirname, file), (error, data) => {
+      if (error) return sendJson(res, 404, { error: '请检查本地依赖是否已安装。' });
+      res.writeHead(200, { 'Content-Type': types[path.extname(file)] + '; charset=utf-8' });
+      res.end(data);
+    });
   });
-  if (!response.ok) throw new Error(`模型调用失败（HTTP ${response.status}）`);
-  const data = await response.json();
-  return { ...result, mode: 'deepseek', answer: data.choices?.[0]?.message?.content || '模型没有返回内容。' };
 }
 
-const server = http.createServer((req, res) => {
-  if (req.method === 'POST' && req.url === '/api/analyze') {
-    let raw = '';
-    req.on('data', chunk => { raw += chunk; if (raw.length > 2_000_000) req.destroy(); });
-    req.on('end', async () => {
-      try { json(res, 200, await answer(JSON.parse(raw))); }
-      catch (error) { json(res, /无效|请输入|请提供|未配置/.test(error.message) ? 400 : 502, { error: error.message }); }
-    });
-    return;
-  }
-  if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed' });
-  const pathname = new URL(req.url, 'http://localhost').pathname;
-  const file = path.resolve(root, `.${pathname === '/' ? '/index.html' : pathname}`);
-  if (!file.startsWith(root + path.sep) || !types[path.extname(file)] || !fs.existsSync(file)) return json(res, 404, { error: 'Not found' });
-  res.writeHead(200, { 'Content-Type': types[path.extname(file)], 'X-Content-Type-Options': 'nosniff' });
-  fs.createReadStream(file).pipe(res);
-});
+if (require.main === module) {
+  const port = Number(process.env.PORT || 3000);
+  const server = createServer();
+  server.listen(port, '127.0.0.1', () => console.log(`StoryGuard · http://localhost:${server.address().port}`));
+}
 
-if (require.main === module) server.listen(port, () => console.log(`StoryGuard: http://localhost:${port} (${provider})`));
-module.exports = { server, answer };
+module.exports = { createServer };

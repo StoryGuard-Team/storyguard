@@ -4,9 +4,10 @@ StoryGuard 是按阅读进度检索小说原文的防剧透阅读器。读者可
 
 ## 快速运行
 
-需要 Node.js 18 或更新版本。
+推荐 Node.js 22.13+。依赖安装后可以离线解析带文本层的 PDF。
 
 ```bash
+npm ci --omit=optional
 npm start
 ```
 
@@ -16,12 +17,25 @@ npm start
 
 ## 已实现
 
-- TXT/PDF 导入与章节切分。PDF 解析依赖浏览器从 CDN 加载 pdf.js。
+- TXT/PDF 导入与章节切分。PDF.js 从本机加载。
 - 阅读章节进度按书籍内容分别保存在浏览器本地。导入的全文不会持久保存，重新打开页面需再次导入。
 - `/api/analyze` 在检索前按章节和可选段落上限过滤；没有匹配证据时明确说明无法确认。
 - 问答结果展示原文证据，并可点击跳回章节段落。
 - 演示书籍的人物列表只展示已读正文中出现的人名；导入书籍暂不做通用人物关系抽取。
 - AgentArts 的 StoryGuard 智能体已使用 `DeepSeekChat`，版本 `v20261204102342` 已部署并发布 API。
+
+## 使用 FastAPI 检索
+
+默认由 Node 本机检索。也可以按 [FastAPI 说明](storyguard/backend/README.md) 在端口 8000 启动 Python 服务，然后在根目录用 PowerShell 启动网页。
+
+```powershell
+$env:STORYGUARD_RETRIEVER = "fastapi"
+npm start
+```
+
+Node 先裁剪已读段落，再向 FastAPI 的 `/api/reader-evidence` 发送问题和允许的原文。返回片段必须与章、段、正文逐一相符。服务不可用时返回 503。两种检索方式都支持本机原文模式和可选模型。模型只能摘录已核对的原句，无法核实时返回错误。
+
+`npm test` 运行 Node 测试。`npm run test:integration` 启动临时 FastAPI 并通过 HTTP 测试，使用已安装依赖的 Python，或设置 `STORYGUARD_PYTHON`。
 
 ## 接入 AgentArts
 
@@ -52,7 +66,7 @@ npm start
 ## 结构与协作
 
 - 根目录 `app.js`、`analysis.js`、`server.js` 是当前可运行的阅读器主线。
-- `storyguard/backend/` 是成员 B 的独立 FastAPI 原型，已有段落权限过滤与测试，尚未接入主页。
+- `storyguard/backend/` 是成员 B 的 FastAPI 检索服务。
 - `docs/` 与根目录原有文档记录团队分工和早期方案。
 
 运行 `npm test` 检查阅读进度与证据边界。后续任务包括：AgentArts 工具调用已读检索服务、服务端保存阅读进度、真实人物关系、完整实验数据和部署联调。

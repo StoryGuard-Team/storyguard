@@ -54,7 +54,7 @@ async function ask(question) {
   const box = $('#answer'); box.replaceChildren();
   const card = document.createElement('div'); card.className = 'answer-card'; card.textContent = '正在检索已读原文…'; box.append(card);
   try {
-    const response = await fetch('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: question, max_read_chapter: current + 1, chapters }) });
+    const response = await fetch('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: question, max_read_chapter: current + 1, chapters: chapters.slice(0, current + 1) }) });
     const data = await response.json();
     card.textContent = response.ok ? data.answer : (data.error || '请求失败');
     if (!response.ok) return;
@@ -70,7 +70,8 @@ async function ask(question) {
 }
 async function readBook(file) {
   if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
-    if (!window.pdfjsLib) await loadPdfJs();
+    const pdfjsLib = await import('/pdf.mjs');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs';
     const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
     const pages = [];
     for (let i = 1; i <= pdf.numPages; i++) { const page = await pdf.getPage(i); const content = await page.getTextContent(); pages.push(content.items.map(x => x.str).join(' ')); }
@@ -78,11 +79,6 @@ async function readBook(file) {
   }
   return file.text();
 }
-function loadPdfJs() { return new Promise((resolve, reject) => {
-  const script = document.createElement('script'); script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-  script.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; resolve(); };
-  script.onerror = () => reject(new Error('无法加载 PDF 解析组件')); document.head.append(script);
-}); }
 function splitChapters(text, name) {
   const clean = text.replace(/\r/g, '').trim();
   const pattern = /(?:^|\n)\s*((?:第\s*[0-9一二三四五六七八九十百千]+章|Chapter\s+\d+)[^\n]*)/gi;
