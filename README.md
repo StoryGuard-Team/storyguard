@@ -8,6 +8,15 @@
 
 推荐 Node.js 22.13+。在仓库根目录运行以下命令，打开 [本地阅读器](http://localhost:3000)。
 
+**Windows PowerShell** 请使用 `npm.cmd`。如果输入 `npm` 时提示“无法加载 npm.ps1”，使用下面的命令即可，无需修改执行策略。
+
+```powershell
+npm.cmd ci --omit=optional
+npm.cmd start
+```
+
+**macOS / Linux** 使用以下命令。
+
 ```bash
 npm ci --omit=optional
 npm start
@@ -31,16 +40,16 @@ npm start
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -r storyguard/backend/requirements.txt
-npm run start:full
+npm.cmd run start:full
 ```
 
-`npm run start:full` 同时启动阅读器和 FastAPI，自动分配一个本机检索端口，终端显示文档地址。按 Ctrl+C 一起停止。默认优先使用仓库根目录的 `.venv`，也可以用 `STORYGUARD_PYTHON` 指定解释器。
+已装好依赖时，直接执行最后一行即可。联合启动会同时运行阅读器和 FastAPI，自动分配一个本机检索端口。看到 `StoryGuard · http://localhost:3000` 后，保留终端窗口，在浏览器打开该地址。按 Ctrl+C 一起停止。默认优先使用仓库根目录的 `.venv`，也可以用 `STORYGUARD_PYTHON` 指定解释器。
 
 如果已有独立的 [FastAPI 服务](storyguard/backend/README.md)，可另开终端启动网页。
 
 ```powershell
 $env:STORYGUARD_RETRIEVER = "fastapi"
-npm start
+npm.cmd start
 ```
 
 独立服务的默认地址是 `127.0.0.1:8000`，通过 `FASTAPI_PORT` 可指定其他端口。Node 向 `/api/reader-evidence` 转交已读段落，逐条核实返回的章、段和原文。独立服务中断时返回 503。
@@ -61,13 +70,13 @@ AgentArts 沿用队友的 IAM 调用方式。按[签名 SDK 说明](https://supp
 
 ## 验证与协作
 
-安装 Node、Python 依赖后，运行 `npm run check` 可以一次检查 Python、Node、HTTP 和两种检索模式下的浏览器流程。也可以逐项执行。
+安装 Node、Python 依赖后，运行 `npm run check`（Windows PowerShell 用 `npm.cmd run check`）可以一次检查 Python、Node、HTTP 和两种检索模式下的浏览器流程。也可以逐项执行。
 
 ```powershell
-npm test
-npm run test:browser
+npm.cmd test
+npm.cmd run test:browser
 $env:STORYGUARD_PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path
-npm run test:integration
+npm.cmd run test:integration
 & $env:STORYGUARD_PYTHON -m unittest discover -s test -v
 Push-Location storyguard/backend
 & $env:STORYGUARD_PYTHON -m unittest discover -s tests -v
