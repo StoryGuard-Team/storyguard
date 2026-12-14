@@ -54,6 +54,16 @@ npm.cmd start
 
 独立服务的默认地址是 `127.0.0.1:8000`，通过 `FASTAPI_PORT` 可指定其他端口。Node 向 `/api/reader-evidence` 转交已读段落，逐条核实返回的章、段和原文。独立服务中断时返回 503。
 
+## 参赛演示与智能体
+
+安装上述 Python 和 Node 依赖后，运行 `npm.cmd run start:agent`。这个命令固定使用 FastAPI 检索和本机规则抽取，覆盖环境中的云模型选择。它会给出逐字答案或拒答，无需密钥。建议在新浏览器窗口使用全新站点数据演示。
+
+1. 在第一章点击“隐藏未读”。点“只展开第 1 段”，再点“确认已读第 1 段”。前一个动作只改变屏幕，后一个动作才改变问答范围。
+2. 读到第二章第 1 段，问“海水每小时退去多少米？”。展开第 2 段但暂不确认，再问也没有足够依据。
+3. 确认第 2 段，重复提问，核对“三米”及出处。点“本次回答依据”检查提交段数，收藏线索并回看第一章。第二章的回答、收藏和人物应同时隐藏。
+
+本机抽取适合文字吻合的数量和原句问题，不能处理通用推理。AgentArts 工作流中的模型步骤需在云上配置。本机和工作流共用 `agentarts/prepare.py` 和 `agentarts/verify.py`。
+
 ## 可选模型
 
 环境变量在启动 Node 的终端设置，服务不会自动读取 `.env`。示例见 [.env.example](.env.example)。密钥仅保存在服务端本机环境中。
@@ -61,16 +71,17 @@ npm.cmd start
 | MODEL_PROVIDER | 前置条件 | 数据流 |
 | --- | --- | --- |
 | `evidence`（默认） | 无 | 只返回本机查到的原文 |
+| `extractive` | Python 3.9+ | 从本机候选原文抽取答案，核对引用 |
 | `deepseek` | `DEEPSEEK_API_KEY` | 将问题及最多三段匹配原文发给 DeepSeek |
 | `agentarts` | `AGENTARTS_API_URL`、`HUAWEICLOUD_SDK_AK`、`HUAWEICLOUD_SDK_SK` | 通过 Python 签名调用部署好的 AgentArts 智能体 |
 
-AgentArts 沿用队友的 IAM 调用方式。按[签名 SDK 说明](https://support.huaweicloud.com/api-agentarts/agentarts_07_0052.html)准备 `apig_sdk`，可放在 `.vendor/python/ApiGateway-python-sdk-2.0.7/`，通过 `STORYGUARD_PYTHON` 指定解释器。服务地址取自 AgentArts 调用页，当前签名区域为 `cn-southwest-2`。
+AgentArts 沿用队友的 IAM 调用方式。按[签名 SDK 说明](https://support.huaweicloud.com/api-agentarts/agentarts_07_0052.html)准备 `apig_sdk`，可放在 `.vendor/python/ApiGateway-python-sdk-2.0.7/`，通过 `STORYGUARD_PYTHON` 指定解释器。服务地址取自 AgentArts 调用页。`AGENTARTS_KIND` 默认为 `agent`，工作流请设为 `workflow`，`AGENTARTS_REGION` 默认为 `cn-southwest-2`。使用云配置时运行 `npm.cmd run start:full`。
 
 启用云模型会把问题和命中的已读原文发往外部服务，可能产生费用。无匹配不调用模型。回答必须是引用中的连续原文，人物必须出现在对应句子里。无法核实的回答会被拒绝。引用可核对，仍需读者自行判断上下文。当前没有通用人物关系推断或跨设备同步。
 
 ## 验证与协作
 
-安装 Node、Python 依赖后，运行 `npm run check`（Windows PowerShell 用 `npm.cmd run check`）可以一次检查 Python、Node、HTTP 和两种检索模式下的浏览器流程。也可以逐项执行。
+安装 Node、Python 依赖后，运行 `npm run check`（Windows PowerShell 用 `npm.cmd run check`）可以一次检查 Python、Node、HTTP 以及 Node 检索、FastAPI 检索、本机智能体三种浏览器流程。也可以逐项执行。
 
 ```powershell
 npm.cmd test

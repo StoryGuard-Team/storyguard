@@ -130,9 +130,21 @@ function render() {
     if (!shield || i < here) content.appendChild(p);
     options.appendChild(new Option('第 ' + (i + 1) + ' 段', String(i + 1)));
   });
-  if (shield && here < parts.length) {
-    const reveal = element('button', '未读正文已隐藏，点击继续阅读', 'reveal');
-    reveal.onclick = () => $('#shield').click();
+  if (shield && index === b.readThrough && here < parts.length) {
+    const reveal = element('button', `只展开第 ${here + 1} 段`, 'reveal');
+    reveal.onclick = () => {
+      const next = element('p', parts[here]);
+      next.id = 'paragraph-' + (here + 1);
+      next.dataset.number = here + 1;
+      reveal.before(next);
+      reveal.textContent = `确认已读第 ${here + 1} 段`;
+      $('#markHint').textContent = '这段尚未加入问答范围。确认已读后才会引用。';
+      reveal.onclick = () => {
+        Reader.setProgress(b, here + 1);
+        render();
+        ($('#chapterText .reveal') || $('#next')).focus({ preventScroll: true });
+      };
+    };
     content.appendChild(reveal);
   }
   $('#chapterText').replaceChildren(content);
@@ -145,7 +157,7 @@ function render() {
   $('#markRead').textContent = index < b.readThrough ? '✓ 本章已读完' : '标记本章已读';
   $('#markHint').textContent = index > b.readThrough ? `请先按顺序读完第 ${b.readThrough + 1} 章。`
     : index < b.readThrough ? '回看时，回答范围会随当前章节收紧。' : '翻页不会自动增加已读进度。';
-  if (shield) $('#markHint').textContent = '仅显示已确认的正文。要更新进度，请先显示全文。';
+  if (shield && index === b.readThrough) $('#markHint').textContent = '逐段展开并确认已读，其他段落保持隐藏。';
   renderNavigation();
   renderClues();
   $('#suggestions').replaceChildren();
@@ -219,7 +231,8 @@ function renderProof(request, data) {
   $('#proofLines').replaceChildren(
     element('div', '已发送至本机：' + count + ' 段，止于第 ' + request.max_read_chapter + ' 章第 ' + request.max_read_paragraph + ' 段'),
     element('div', service + ' 检索 · 核对通过 ' + (data.citations?.length || 0) + ' 条引用'),
-    element('div', cloud ? '已调用 ' + cloud + '，发送问题和候选原文' : '未调用云模型')
+    element('div', cloud ? '已调用 ' + cloud + '，发送问题和候选原文'
+      : (data.mode === 'extractive' ? '本机规则抽取 · 未调用云模型' : '未调用云模型'))
   );
   $('#proof').hidden = false;
 }
@@ -293,7 +306,7 @@ async function ask(event) {
     if (!response.ok) throw new Error(data.error || '请求失败，请重试。');
     if (data.status === 'insufficient') {
       renderProof(payload, data);
-      box.textContent = '目前我们还不知道，已读的内容中暂时没有提到。';
+      box.textContent = '目前我们还不知道。已读范围内没有找到足够的依据。';
       return;
     }
     const cited = data.citations;
@@ -400,6 +413,7 @@ async function init() {
   config = await response.json();
   const mode = config.provider === 'evidence'
     ? (config.retriever === 'fastapi' ? 'FastAPI 本机检索' : '本机原文检索')
+    : config.provider === 'extractive' ? '本机智能体 · 原文抽取'
     : (config.provider === 'agentarts' ? 'AgentArts' : 'DeepSeek') + ' · 发送问题和已读片段';
   $('#mode').textContent = mode;
   $('#ask').disabled = false;

@@ -1,5 +1,6 @@
 const { execFile } = require('node:child_process');
 const path = require('node:path');
+const { python } = require('./scripts/fastapi');
 const { InputError, resultFor, retrieve } = require('./analysis');
 
 function lookupSource(item, sources) {
@@ -63,18 +64,25 @@ async function deepseek(content) {
   return data.choices[0].message.content;
 }
 
+function runPython(file, input, timeout) {
+  return new Promise((resolve, reject) => {
+    const child = execFile(python, [path.join(__dirname, file)],
+      { timeout, maxBuffer: 512000, windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } },
+      (error, stdout) => error ? reject(error) : resolve(stdout));
+    child.stdin.on('error', reject);
+    child.stdin.end(input);
+  });
+}
+
 async function agentarts(content) {
   const env = process.env;
   if (!env.AGENTARTS_API_URL || !env.HUAWEICLOUD_SDK_AK || !env.HUAWEICLOUD_SDK_SK) {
     throw new InputError('请先配置 AgentArts 服务地址和 IAM 凭据。', 503);
   }
-  const output = await new Promise((resolve, reject) => {
-    const child = execFile(env.STORYGUARD_PYTHON || 'python', [path.join(__dirname, 'agentarts_client.py')],
-      { timeout: 65000, maxBuffer: 512000, windowsHide: true, env: { ...env, PYTHONIOENCODING: 'utf-8' } },
-      (error, stdout) => error ? reject(error) : resolve(stdout));
-    child.stdin.on('error', reject);
-    child.stdin.end(JSON.stringify({ query: rules + '\n' + content }));
-  });
+  const kind = env.AGENTARTS_KIND || 'agent';
+  if (!['agent', 'workflow'].includes(kind)) throw new InputError('AGENTARTS_KIND 配置无效。', 503);
+  const body = kind === 'workflow' ? { inputs: { payload: content } } : { query: rules + '\n' + content };
+  const output = await runPython('agentarts_client.py', JSON.stringify(body), 65000);
   return JSON.parse(output).answer;
 }
 
@@ -102,13 +110,14 @@ function checkedAnswer(data, evidence, provider) {
 async function answer(query, config) {
   const evidence = await lookup(query, config);
   if (!evidence.length || config.provider === 'evidence') return resultFor(evidence);
-  const provider = { deepseek, agentarts }[config.provider];
-  if (!provider || !['deepseek', 'agentarts'].includes(config.provider)) {
+  const providers = { deepseek, agentarts, extractive: content => runPython('agentarts/local.py', content, 10000) };
+  if (!Object.hasOwn(providers, config.provider)) {
     throw new InputError('问答服务配置无效。', 503);
   }
-  const content = JSON.stringify({ question: query.message, evidence });
+  const { chapter, paragraph } = query.passages.at(-1);
+  const content = JSON.stringify({ question: query.message, limit: { chapter, paragraph }, evidence });
   if (content.length > 24000) throw new InputError('匹配段落过长，请缩小范围后重试。', 413);
-  const raw = await provider(content);
+  const raw = await providers[config.provider](content);
   const data = JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ''));
   return checkedAnswer(data, evidence, config.provider);
 }

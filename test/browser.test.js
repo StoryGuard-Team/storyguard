@@ -7,10 +7,11 @@ const { createServer } = require('../server');
 const { startFastApi } = require('../scripts/fastapi');
 
 test('reader: local answers, paragraph limits, book switching, import and small screens', { timeout: 60000 }, async t => {
-  const fastapi = process.env.STORYGUARD_TEST_RETRIEVER === 'fastapi' ? await startFastApi() : null;
+  const agent = process.env.STORYGUARD_TEST_RETRIEVER === 'agent';
+  const fastapi = agent || process.env.STORYGUARD_TEST_RETRIEVER === 'fastapi' ? await startFastApi() : null;
   if (fastapi) t.after(fastapi.stop);
   const server = createServer({
-    provider: 'evidence', retriever: fastapi ? 'fastapi' : 'local', port: fastapi?.port
+    provider: agent ? 'extractive' : 'evidence', retriever: fastapi ? 'fastapi' : 'local', port: fastapi?.port
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -36,7 +37,7 @@ test('reader: local answers, paragraph limits, book switching, import and small 
   };
   await page.goto(origin);
   await $('#ask:enabled').waitFor();
-  assert.equal(await text('#mode'), fastapi ? 'FastAPI 本机检索' : '本机原文检索');
+  assert.equal(await text('#mode'), agent ? '本机智能体 · 原文抽取' : fastapi ? 'FastAPI 本机检索' : '本机原文检索');
   await shot('initial');
   assert.match(await text('#scope'), /尚未确认/);
   assert.doesNotMatch(await text('#chapters'), /潮汐线/);
@@ -60,6 +61,7 @@ test('reader: local answers, paragraph limits, book switching, import and small 
   await $('#ask').click();
   await $('#answer .citation').waitFor();
   assert.match(await text('#answer'), /三米/);
+  if (agent) assert.equal(await text('#answer strong'), '三米');
   await $('#proof summary').click();
   assert.match(await text('#proofLines'), /3 段.*第 2 章第 2 段/);
   assert.match(await text('#proofLines'), /未调用云模型/);
@@ -93,8 +95,19 @@ test('reader: local answers, paragraph limits, book switching, import and small 
   assert.match(await text('#paragraph-2 mark'), /三米/);
   await $('#clueList .remove').click();
   await $('#clues summary').click();
+  await $('#chapterText .reveal').click();
+  assert.match(await text('#chapterText'), /眼睛/);
+  assert.match(await text('#scope'), /第 2 段/);
+  await $('#question').fill('石桩上刻着什么？');
+  await $('#ask').click();
+  await $('#ask:enabled').waitFor();
+  assert.doesNotMatch(JSON.stringify(requests.at(-1)), /眼睛/);
+  await $('#chapterText .reveal').click();
+  assert.match(await text('#scope'), /第 3 段/);
+  await $('#ask').click();
+  await $('#answer .citation').filter({ hasText: '眼睛' }).waitFor();
+  assert.match(await text('#answer'), /第 2 章 · 第 3 段/);
   await $('#shield').click();
-  await $('#markRead').click();
   await $('#prev').click();
   assert.match(await text('#scope'), /第 1 章/);
   assert.doesNotMatch(await text('#peopleList'), /沈遥/);

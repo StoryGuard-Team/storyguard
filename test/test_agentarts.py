@@ -20,6 +20,21 @@ class AgentArtsResponseTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             collect_answer('data: {"event":"error"}')
 
+    def test_workflow_ignores_model_chunks_and_returns_verified_end_field(self):
+        stream = 'data: {"event":"message","data":{"text":"尚未校验"}}\n'
+        output = json.dumps({"status": "insufficient"})
+        for fields in ({"user_fields": {"result": output}}, {"responseContent": output}):
+            end = {"event": "workflow_finished", "data": {
+                "status": {"code": 1, "desc": "succeeded"}, "outputs": fields}}
+            self.assertEqual(collect_answer(stream + 'data: ' + json.dumps(end), True), output)
+
+    def test_unfinished_workflow_never_returns_an_intermediate_message(self):
+        for state in ['waiting', 'failed', 'succeeded']:
+            end = {"event": "workflow_finished", "data": {
+                "status": {"code": 1, "desc": state}, "outputs": {}}}
+            with self.assertRaises(RuntimeError):
+                collect_answer('data: {"event":"message","content":"草稿"}\n' + json.dumps(end), True)
+
 
 if __name__ == '__main__':
     unittest.main()

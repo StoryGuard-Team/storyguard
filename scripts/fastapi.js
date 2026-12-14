@@ -40,7 +40,9 @@ function startFastApi() {
 
 if (require.main === module) {
   startFastApi().then(({ port, child, stop }) => {
-    const server = require('../server').start({ retriever: 'fastapi', port });
+    const config = { retriever: 'fastapi', port };
+    if (process.argv.includes('--agent')) config.provider = 'extractive';
+    const server = require('../server').start(config);
     console.log(`FastAPI · http://127.0.0.1:${port}/docs`);
     let stopping = false;
     const shutdown = () => {

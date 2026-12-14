@@ -107,7 +107,7 @@ function resultFor(evidence, mode = 'evidence') {
   return {
     mode, status: evidence.length ? 'evidence_found' : 'insufficient',
     answer: evidence.length ? `找到 ${evidence.length} 处相关原文，点击引用可以回到对应段落。`
-      : '目前我们还不知道，已读的内容中暂时没有提到。',
+      : '目前我们还不知道。已读范围内没有找到足够的依据。',
     evidence, people: [],
     citations: evidence.map(({ chapter, paragraph, text }) => ({ chapter, paragraph, quote: text }))
   };
