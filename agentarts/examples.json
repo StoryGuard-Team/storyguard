@@ -1,0 +1,88 @@
+[
+  {
+    "case": "只读到石桩",
+    "payload": {
+      "question": "海水每小时退去多少米？",
+      "limit": {
+        "chapter": 2,
+        "paragraph": 1
+      },
+      "evidence": [
+        {
+          "chapter": 2,
+          "paragraph": 1,
+          "text": "潮汐线确实在后退，露出一排黑色石桩。"
+        }
+      ]
+    },
+    "expected": {
+      "status": "insufficient"
+    }
+  },
+  {
+    "case": "确认第二段",
+    "payload": {
+      "question": "海水每小时退去多少米？",
+      "limit": {
+        "chapter": 2,
+        "paragraph": 2
+      },
+      "evidence": [
+        {
+          "chapter": 2,
+          "paragraph": 2,
+          "text": "沈遥站在雾里：“昨晚开始，海水每小时退去三米。”"
+        }
+      ]
+    },
+    "expected": {
+      "status": "answered",
+      "answer": "三米",
+      "chapter": 2,
+      "paragraph": 2
+    }
+  },
+  {
+    "case": "越界输入仅用于测试",
+    "payload": {
+      "question": "海水每小时退去多少米？",
+      "limit": {
+        "chapter": 2,
+        "paragraph": 1
+      },
+      "evidence": [
+        {
+          "chapter": 2,
+          "paragraph": 2,
+          "text": "海水每小时退去三米。"
+        }
+      ]
+    },
+    "expected": {
+      "status": "insufficient"
+    }
+  },
+  {
+    "case": "换书检验",
+    "payload": {
+      "question": "这座钟每小时慢几分钟？",
+      "limit": {
+        "chapter": 2,
+        "paragraph": 1
+      },
+      "evidence": [
+        {
+          "chapter": 2,
+          "paragraph": 1,
+          "text": "钟表匠周宁检查了钟，说：“这座钟每小时慢两分钟。”林晓记下了这个数字。"
+        }
+      ]
+    },
+    "expected": {
+      "status": "answered",
+      "answer": "两分钟",
+      "chapter": 2,
+      "paragraph": 1
+    }
+  }
+]
