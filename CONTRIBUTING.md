@@ -24,9 +24,9 @@
 ## 提交前检查
 
 ```bash
-node --check app.js
-node --check server.js
+npm ci --omit=optional
+npm test
 npm start
 ```
 
-浏览器打开 `http://localhost:3000` 后，至少检查文件导入、章节切换、进度保存和提问演示。
+浏览器打开 `http://localhost:3000` 后，至少检查文件导入、章节切换、进度保存和提问演示。涉及检索、进度或模型时，按 [README](README.md) 准备 Python 和 Chrome，运行 `npm run check`。使用模拟模型或真实模型请分别标明。
