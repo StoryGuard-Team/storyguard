@@ -4,7 +4,7 @@ StoryGuard 根据读者提供的章节和段落筛选小说正文。这个 FastA
 
 ## 本地启动
 
-在项目根目录打开 PowerShell。验证环境使用 Python 3.14.7。
+在仓库的 `storyguard/backend` 目录打开 PowerShell。验证环境使用 Python 3.14.7。
 
 ```powershell
 python -m venv .venv
@@ -31,3 +31,17 @@ python -m venv .venv
 ```
 
 测试覆盖进度边界、筛选顺序、返回字段和健康检查。打包验证记录见[开发日志](docs/dev-log/2026-12-02.md)。
+
+## 已读原文检索
+
+`POST /api/reader-evidence` 只检索请求中的正文。章号、段号从 1 开始，上限包含当前段。示例接口的六章限制不适用于这里。
+
+```json
+{
+  "message": "钥匙在哪里",
+  "chapter": 1, "paragraph": 1,
+  "passages": [{"chapter": 1, "paragraph": 1, "text": "钥匙在窗台。"}]
+}
+```
+
+返回 `status`、`label`、`excerpts`。匹配时状态为 `evidence_found`，最多返回三段，分值相同按章节和段落顺序排列。没有匹配时返回 `insufficient` 和空数组，避免把无关原文当作证据。

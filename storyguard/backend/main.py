@@ -1,8 +1,9 @@
+import re
+from heapq import nsmallest
 
 from fastapi import FastAPI, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
-# 创建FastAPI应用
 app = FastAPI(title="StoryGuard API")
 
 # 小说测试数据
@@ -35,55 +36,28 @@ novel = [
 ]
 
 
-# 判断段落是否可以访问
-def is_allowed(chapter, paragraph,
-               current_chapter, current_paragraph):
-
-    if chapter < current_chapter:
-        return True
-
-    elif chapter == current_chapter:
-        return paragraph <= current_paragraph
-
-    else:
-        return False
+def is_allowed(chapter, paragraph, current_chapter, current_paragraph):
+    return (chapter, paragraph) <= (current_chapter, current_paragraph)
 
 
-# 筛选小说内容
 def filter_novel(current_chapter, current_paragraph, passages=None):
-
-    allowed = []
-
-    for item in novel if passages is None else passages:
-
-        if is_allowed(
-            item["chapter"],
-            item["paragraph"],
-            current_chapter,
-            current_paragraph
-        ):
-            allowed.append(item)
-
-    return allowed
+    source = novel if passages is None else passages
+    return [p for p in source if is_allowed(
+        p["chapter"], p["paragraph"], current_chapter, current_paragraph
+    )]
 
 
-# 首页接口
 @app.get("/")
 def home():
-    return {
-        "message": "StoryGuard 后端启动成功"
-    }
+    return {"message": "StoryGuard 后端启动成功"}
 
 
-# 小说权限检索接口
 @app.get("/allowed-content")
 def get_allowed_content(
     chapter: int = Query(ge=1, le=6),
     paragraph: int = Query(ge=1)
 ):
-
     result = filter_novel(chapter, paragraph)
-
     return {
         "current_chapter": chapter,
         "current_paragraph": paragraph,
@@ -92,43 +66,57 @@ def get_allowed_content(
     }
 
 
-# 健康检查供客户端确认服务能够响应请求。
 @app.get("/health")
 def health():
     return {"status": "ok"}
 
 
 class Passage(BaseModel):
+    model_config = ConfigDict(strict=True)
     chapter: int = Field(ge=1)
     paragraph: int = Field(ge=1)
-    text: str = Field(min_length=1)
+    text: str = Field(min_length=1, pattern=r"\S")
 
 
 class ReaderQuery(BaseModel):
+    model_config = ConfigDict(strict=True, str_strip_whitespace=True)
     message: str = Field(min_length=1, max_length=2000)
     chapter: int = Field(ge=1)
     paragraph: int = Field(ge=1)
-    passages: list[Passage]
+    passages: list[Passage] = Field(max_length=100_000)
+
+
+STOP = set("什么 怎么 为什么 是否 有没有 目前 已经 这个 那个 可以 请问 一下 关于 内容 章节 多少 哪里 时候".split())
+
+
+def tokenize(question):
+    terms = set()
+    for word in re.findall(r"[\u3400-\u9fff]{2,}|[a-z0-9]{2,}", question.lower()):
+        if word in STOP:
+            continue
+        terms.add(word)
+        if not word.isascii():
+            terms.update(word[i:i + 2] for i in range(len(word) - 1))
+    return terms - STOP
 
 
 @app.post("/api/reader-evidence")
 def reader_evidence(query: ReaderQuery):
-    """先按阅读进度过滤，再从可见段落中找原文。"""
-    visible = filter_novel(query.chapter, query.paragraph,
-                           (p.model_dump() for p in query.passages))
-    question = query.message.strip().casefold()
-    terms = {question[i:i + 2] for i in range(len(question) - 1)
-             if question[i:i + 2].isalnum()}
+    """先排除未读原文，再为可见段落打分。无匹配时不返回无关段落。"""
+    terms = tokenize(query.message)
 
-    def relevance(passage):
-        body = passage["text"].casefold()
-        return sum(term in body for term in terms)
+    def matches():
+        for p in query.passages:
+            if not is_allowed(p.chapter, p.paragraph, query.chapter, query.paragraph):
+                continue
+            body = p.text.lower()
+            score = sum(len(term) for term in terms if term in body)
+            if score:
+                yield (-score, p.chapter, p.paragraph, p)
 
-    matches = [p for p in visible if relevance(p)]
-    if matches:
-        excerpts = sorted(matches, key=relevance, reverse=True)[:3]
-        label = "与提问用词匹配的已读原文"
-    else:
-        excerpts = visible[-3:]
-        label = "最近读到的原文"
-    return {"label": label, "excerpts": excerpts}
+    best = nsmallest(3, matches(), key=lambda row: row[:3]) if terms else []
+    return {
+        "label": "与提问用词匹配的已读原文" if best else "已读原文中没有匹配内容",
+        "status": "evidence_found" if best else "insufficient",
+        "excerpts": [p.model_dump() for _, _, _, p in best],
+    }

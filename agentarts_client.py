@@ -11,7 +11,6 @@ from urllib.request import Request, urlopen
 local_sdk = Path(__file__).parent / '.vendor' / 'python' / 'ApiGateway-python-sdk-2.0.7'
 if local_sdk.exists():
     sys.path.insert(0, str(local_sdk))
-from apig_sdk import signer
 
 
 def collect_answer(body):
@@ -48,6 +47,7 @@ def main():
     parsed = urlparse(url)
     if parsed.scheme != 'https' or not parsed.hostname or not parsed.hostname.endswith('.huaweicloud-agentarts.com') or not parsed.path.endswith('/invocations') or not ak or not sk:
         raise RuntimeError('请配置 AGENTARTS_API_URL 和华为云 IAM 访问密钥')
+    from apig_sdk import signer
     prompt = json.load(sys.stdin)['query']
     sig = signer.Signer(algorithm='V11-HMAC-SHA256', region_id='cn-southwest-2')
     sig.Key = ak
