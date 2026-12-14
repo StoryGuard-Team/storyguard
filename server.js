@@ -84,10 +84,12 @@ function createServer({
   });
 }
 
-if (require.main === module) {
+function start() {
   const port = Number(process.env.PORT || 3000);
   const server = createServer();
   server.listen(port, '127.0.0.1', () => console.log(`StoryGuard · http://localhost:${server.address().port}`));
+  return server;
 }
 
-module.exports = { createServer };
+if (require.main === module) start();
+module.exports = { createServer, start };

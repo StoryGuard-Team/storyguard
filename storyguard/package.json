@@ -1,6 +1,5 @@
 {
-  "name": "storyguard-local-prototype",
-  "version": "0.1.0",
+  "name": "storyguard-legacy-launcher",
   "private": true,
   "scripts": {
     "start": "node server.js"
