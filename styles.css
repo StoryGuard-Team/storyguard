@@ -91,8 +91,8 @@ progress::-moz-progress-bar { background: var(--green); }
 .night .scene { filter: brightness(.78) saturate(.82); }
 #chapterText { margin: 36px 0 22px; min-height: 145px; font: var(--reader-size)/2.12 var(--serif); letter-spacing: .045em; }
 #chapterText p { position: relative; margin-bottom: 1.15em; text-indent: 2em; scroll-margin: 50px; }
-#chapterText p::before { content: attr(data-number); position: absolute; top: .5em; left: -2.1em; width: 1.9em; color: var(--muted); font: 12px/2 Georgia, serif; text-align: center; text-indent: 0; }
-#chapterText .boundary::before { color: var(--green); background: var(--tint); border-radius: 6px; }
+.paragraph-number { position: absolute; top: .25em; left: -2.55em; min-width: 2.4em; padding: 0 .1em; color: var(--muted); font: 13px/2.4 Georgia, serif; text-align: center; text-indent: 0; border-radius: 8px; }
+#chapterText .boundary .paragraph-number { color: var(--green); background: var(--tint); box-shadow: inset 0 0 0 1px var(--green); }
 mark { color: #49300c; background: #fce3ab; border-radius: 3px; }
 .progress-controls { gap: 12px; flex-wrap: wrap; }
 .progress-controls label, #markHint { color: var(--muted); font-size: 13px; }
@@ -108,7 +108,7 @@ mark { color: #49300c; background: #fce3ab; border-radius: 3px; }
 .scope-box { align-items: flex-start; gap: 10px; background: var(--tint); color: var(--green); padding: 15px; border-radius: 11px; }
 .scope-box svg { margin-top: 2px; }
 .scope-box p { font-size: 12px; margin-top: 4px; }
-#askForm { margin-top: 27px; }
+#askForm { margin-top: 14px; }
 .question-box { background: var(--paper); margin-top: 11px; padding: 13px 13px 11px; border: 1px solid var(--line); border-radius: 12px; }
 .question-box:focus-within { border-color: var(--green); }
 .question-box textarea { border: 0; width: 100%; min-height: 85px; padding: 1px; display: block; outline: none; resize: vertical; }
@@ -158,7 +158,7 @@ textarea::placeholder { color: var(--muted); }
   #chapterText { margin: 24px 0; min-height: 0; padding: 0 4px 0 9px; line-height: 2; }
   .progress-controls { gap: 10px; }
   #markRead { width: 100%; }
-  #chapterText p::before { top: .6em; font-size: 11px; }
+  .paragraph-number { top: .4em; font-size: 11px; left: -2.55em; }
   .reader-foot { margin-top: 20px; }
 }
 @media (max-width: 355px) { #importBtn svg { display: none; } .brand { font-size: 18px; } }
@@ -173,3 +173,51 @@ textarea::placeholder { color: var(--muted); }
 .remove, .pin { padding: 3px 6px; display: block; margin: -6px 0 5px auto; font-size: 13px; color: var(--green); }
 .people { margin-top: 12px; }
 @media (max-width: 420px) { #chapterNumber::before { display: none; } }
+[hidden], #localHint { display: none !important; }
+.text-action, #resume, #locateProgress { color: var(--green); font-weight: 500; font-size: 13px; }
+.shelf label span { margin-left: 6px; }
+.book > div:nth-child(2) { min-width: 0; }
+.book svg { flex-shrink: 0; }
+#resume { margin: -12px 0 18px; display: block; line-height: 2; }
+#locateProgress, #returnToRead { margin-top: 8px; font-weight: 600; }
+#tools { margin-top: 22px; display: flex; border-bottom: 1px solid var(--line); gap: 24px; }
+#tools button { font-size: 14px; padding: 5px 2px 10px; color: var(--muted); font-weight: 600; }
+#tools svg { vertical-align: -3px; width: 16px; height: 16px; margin-right: 5px; }
+#tools [aria-pressed=true] { color: var(--green); box-shadow: 0 2px var(--green); }
+#findInput, #jumpNumber { border: 1px solid var(--line); background: var(--paper); padding: 10px; font: inherit; color: inherit; border-radius: 9px; width: 100%; min-width: 0; }
+#jumpForm { display: flex; gap: 8px; align-items: center; margin: 0 0 10px; }
+#jumpForm button { flex-shrink: 0; }
+#jumpNumber { padding: 5px 10px; }
+#findInput { margin: 16px 0 8px; }
+#findStatus { font-size: 13px; color: var(--muted); }
+#focusMode { font: 13px "Microsoft YaHei",sans-serif; color: var(--green); padding: 0 10px; }
+#dropZone { position: fixed; inset: 15px; z-index: 10; display: grid; align-content: center; gap: 12px; justify-items: center; font-weight: 600; font-size: 22px; border-radius: 20px; border: 2px dashed var(--green); color: var(--green); background: color-mix(in srgb,var(--paper) 94%,transparent); pointer-events: none; }
+#dropZone small { font-size: 15px; font-weight: normal; }
+#notice { position: sticky; top: 0; z-index: 3; }
+dialog { padding: 24px 28px; color: var(--ink); background: var(--paper); width: min(460px,92%); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 16px 80px #082d2036; }
+dialog::backdrop { background: #10272266; }
+.dialog-head, .dialog-actions { display: flex; align-items: center; gap: 12px; }
+.dialog-head { justify-content: space-between; }
+dialog h2 { font-size: 22px; }
+dialog h3 { margin: 17px 0 6px; font-size: 16px; overflow-wrap: anywhere; }
+dialog p { color: var(--muted); margin-bottom: 16px; }
+dialog .icon { font-size: 24px; }
+dialog .danger { color: #b64936; }
+.night dialog .danger { color: #ffb9ac; }
+#restoreProgress { color: var(--green); padding: 9px 16px; border: 1px solid var(--line); border-radius: 10px; }
+.dialog-actions { margin-bottom: 12px; }
+#bookMessage:not(:empty), .keys { margin: 16px 0; padding: 10px; border-radius: 8px; background: var(--tint); font-size: 13px; color: var(--green); }
+#bookMessage:empty { margin: 0; }
+@media (min-width: 1001px) {
+  .app.focused { display: block; max-width: 935px; background: var(--paper); }
+  .focused .sidebar, .focused .assistant { display: none; }
+  .focused .reader-head { position: sticky; top: 0; z-index: 1; padding: 10px 0; background: var(--paper); }
+  #chapterText { padding-left: 6px; }
+}
+@media (max-width: 1000px) { #focusMode { display: none; } }
+@media (max-width: 620px) {
+  #openGuide, #night { width: 31px; }
+  #chapterText { padding-left: 13px; }
+  .top { padding: 0 10px; }
+  #notice { top: 49px; }
+}

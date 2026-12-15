@@ -6,6 +6,8 @@
     "start": "node server.js",
     "start:full": "node scripts/fastapi.js",
     "start:agent": "node scripts/fastapi.js --agent",
+    "build:portable": "node scripts/build-portable.js",
+    "test:portable": "node scripts/build-portable.js --check && node --test test/portable.test.js",
     "check": "node scripts/check.js",
     "evaluate": "node scripts/evaluate.js",
     "test:acceptance": "node --test test/acceptance.test.js",

@@ -14,6 +14,7 @@ const sampleId = 'sample-lighthouse';
 let pending;
 let config;
 let showTitles = false;
+const portable = typeof OfflineAnswer !== 'undefined';
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -102,6 +103,8 @@ function render() {
   const limit = Reader.progress(b);
   const here = limit.chapter === index + 1 ? limit.paragraph : 0;
   const shield = !!Library.settings.shield;
+  clearSearch();
+  if (index === 0 && !limit.chapter) setTool(false);
   $('#shield').setAttribute('aria-pressed', shield);
   $('#shield').textContent = shield ? '显示全文' : '隐藏未读';
   resetAnswers();
@@ -117,25 +120,33 @@ function render() {
   $('#progressBar').max = b.chapters.length;
   $('#progressBar').value = b.readThrough + (b.partial ? b.partial / Reader.paragraphs(b.chapters[b.readThrough]).length : 0);
   $('#scope').textContent = limit.chapter ? `可引用至第 ${limit.chapter} 章 · 第 ${limit.paragraph} 段` : '尚未确认阅读进度';
-  $('#scopeHint').textContent = limit.chapter ? '只在这个范围内查找原文。' : '读完后标记整章，或选定已读段落。';
+  $('#scopeHint').textContent = limit.chapter ? '只在这个范围内查找原文。' : '读完一段，点击段号或标记整章，即可提问。';
+  $('#locateProgress').hidden = !!limit.chapter;
+  $('#jumpForm').hidden = b.chapters.length < 12;
+  $('#jumpNumber').max = b.chapters.length;
+  $('#jumpNumber').value = '';
+  const endpoint = Math.min(b.readThrough, b.chapters.length - 1);
+  const gap = index > b.readThrough;
+  $('#resume').hidden = endpoint === index && !b.partial;
+  $('#resume').textContent = `继续阅读 · 第 ${endpoint + 1} 章${b.partial ? ' ' + b.partial + ' 段' : ''} →`;
+  $('#returnToRead').hidden = endpoint === index;
+  $('#returnToRead').textContent = gap ? `返回第 ${endpoint + 1} 章确认进度 →` : `回到阅读进度 · 第 ${endpoint + 1} 章 →`;
   const limitSelect = $('#paragraphLimit');
   limitSelect.replaceChildren(new Option('尚未读完一段', '0'));
   const content = document.createDocumentFragment();
   const options = document.createDocumentFragment();
   parts.forEach((text, i) => {
-    const p = element('p', text);
-    p.id = 'paragraph-' + (i + 1);
-    p.dataset.number = i + 1;
-    if (i + 1 === here) p.classList.add('boundary');
-    if (!shield || i < here) content.appendChild(p);
+    if (!shield || i < here) {
+      const p = renderParagraph(text, i + 1, !shield && !gap);
+      if (i + 1 === here) p.classList.add('boundary');
+      content.appendChild(p);
+    }
     options.appendChild(new Option('第 ' + (i + 1) + ' 段', String(i + 1)));
   });
   if (shield && index === b.readThrough && here < parts.length) {
     const reveal = element('button', `只展开第 ${here + 1} 段`, 'reveal');
     reveal.onclick = () => {
-      const next = element('p', parts[here]);
-      next.id = 'paragraph-' + (here + 1);
-      next.dataset.number = here + 1;
+      const next = renderParagraph(parts[here], here + 1, false);
       reveal.before(next);
       reveal.textContent = `确认已读第 ${here + 1} 段`;
       $('#markHint').textContent = '这段尚未加入问答范围。确认已读后才会引用。';
@@ -156,7 +167,7 @@ function render() {
   $('#markRead').disabled = shield || index !== b.readThrough;
   $('#markRead').textContent = index < b.readThrough ? '✓ 本章已读完' : '标记本章已读';
   $('#markHint').textContent = index > b.readThrough ? `请先按顺序读完第 ${b.readThrough + 1} 章。`
-    : index < b.readThrough ? '回看时，回答范围会随当前章节收紧。' : '翻页不会自动增加已读进度。';
+    : index < b.readThrough ? '回看时，回答范围会随当前章节收紧。' : '点击段号标记读到这里，翻页不会自动增加进度。';
   if (shield && index === b.readThrough) $('#markHint').textContent = '逐段展开并确认已读，其他段落保持隐藏。';
   renderNavigation();
   renderClues();
@@ -166,7 +177,11 @@ function render() {
     if (limit.chapter > 2 || (limit.chapter === 2 && limit.paragraph >= 2)) prompts[1] = '海水每小时退去多少米？';
     for (const prompt of prompts) {
       const button = element('button', prompt);
-      button.onclick = () => { $('#question').value = prompt; $('#question').focus(); };
+      button.onclick = () => {
+        $('#question').value = prompt;
+        if (['extractive', 'evidence'].includes(config?.provider) && !pending) $('#askForm').requestSubmit();
+        else $('#question').focus();
+      };
       $('#suggestions').append(button);
     }
   }
@@ -227,9 +242,9 @@ function toggleClue(item) {
 function renderProof(request, data) {
   const count = request.chapters.reduce((n, chapter) => n + Reader.paragraphs(chapter).length, 0);
   const cloud = { agentarts: 'AgentArts', deepseek: 'DeepSeek' }[data.mode];
-  const service = config.retriever === 'fastapi' ? 'FastAPI' : 'Node';
+  const service = portable ? '浏览器本地' : config.retriever === 'fastapi' ? 'FastAPI' : 'Node';
   $('#proofLines').replaceChildren(
-    element('div', '已发送至本机：' + count + ' 段，止于第 ' + request.max_read_chapter + ' 章第 ' + request.max_read_paragraph + ' 段'),
+    element('div', (portable ? '本页已检索 ' : '已发送至本机：') + count + ' 段，止于第 ' + request.max_read_chapter + ' 章第 ' + request.max_read_paragraph + ' 段'),
     element('div', service + ' 检索 · 核对通过 ' + (data.citations?.length || 0) + ' 条引用'),
     element('div', cloud ? '已调用 ' + cloud + '，发送问题和候选原文'
       : (data.mode === 'extractive' ? '本机规则抽取 · 未调用云模型' : '未调用云模型'))
@@ -243,13 +258,14 @@ function citation(item) {
   button.onclick = () => {
     if (item.chapter !== Library.book.current + 1) go(item.chapter - 1);
     panel('reading');
-    const p = $('#paragraph-' + item.paragraph);
+    const p = $('#paragraph-' + item.paragraph + ' .passage');
+    if (!p) return;
     const text = p.textContent;
     const index = text.indexOf(item.quote);
     if (index < 0) return;
     $('#chapterText mark')?.replaceWith($('#chapterText mark').textContent);
     p.replaceChildren(text.slice(0, index), element('mark', item.quote), text.slice(index + item.quote.length));
-    p.scrollIntoView({ block: 'center' });
+    p.querySelector('mark').scrollIntoView({ block: 'center' });
   };
   return button;
 }
@@ -297,13 +313,17 @@ async function ask(event) {
   box.textContent = '正在查找已读原文…';
   try {
     const payload = Reader.requestFor(book, message);
-    const response = await fetch('/api/analyze', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: request.signal,
-      body: JSON.stringify(payload)
-    });
-    const data = await response.json();
+    let data;
+    if (portable) data = OfflineAnswer.analyze(payload);
+    else {
+      const response = await fetch('/api/analyze', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: request.signal,
+        body: JSON.stringify(payload)
+      });
+      data = await response.json();
+      if (!response.ok) throw new Error(data.error || '请求失败，请重试。');
+    }
     if (pending !== request) return;
-    if (!response.ok) throw new Error(data.error || '请求失败，请重试。');
     if (data.status === 'insufficient') {
       renderProof(payload, data);
       box.textContent = '目前我们还不知道。已读范围内没有找到足够的依据。';
@@ -342,13 +362,19 @@ async function ask(event) {
 function changeBook() {
   $('#question').value = '';
   showTitles = false;
+  $('#clues').open = false;
+  setTool(false);
   go(Library.book.current);
+  restoreView();
 }
 
 async function init() {
   await Library.open({ id: sampleId, name: '雾中灯塔', chapters: sample });
+  $('#localHint')?.remove();
   preferences();
   render();
+  bindTools();
+  restoreView();
   for (const button of document.querySelectorAll('.mobile-nav button')) {
     button.onclick = () => { panel(button.dataset.panel); window.scrollTo(0, 0); };
   }
@@ -369,15 +395,8 @@ async function init() {
     render();
   };
   $('#paragraphLimit').onchange = event => {
-    const book = Library.book;
     const value = Number(event.target.value);
-    if (book.current < book.readThrough && !confirm('调整已读位置会撤回此后的已读标记。确定调整吗？')) {
-      event.target.value = String(Reader.progress(book).paragraph);
-      return;
-    }
-    if (value < Reader.progress(book).paragraph && book.current + 1 === Reader.progress(book).chapter) $('#question').value = '';
-    Reader.setProgress(book, value);
-    render();
+    updateProgress(value);
   };
   $('#askForm').onsubmit = ask;
   $('#question').onkeydown = event => {
@@ -392,14 +411,7 @@ async function init() {
     const file = event.target.files[0];
     if (!file) return;
     event.target.value = '';
-    $('#importBtn').disabled = true;
-    notify('正在本机解析书籍…');
-    try {
-      await Library.add(file);
-      notify('');
-      changeBook();
-    } catch (error) { notify('导入失败。' + error.message); }
-    finally { $('#importBtn').disabled = false; }
+    await importBook(file);
   };
   for (const [selector, delta] of [['#smaller', -2], ['#larger', 2]]) {
     $(selector).onclick = () => {
@@ -408,15 +420,22 @@ async function init() {
     };
   }
   $('#night').onclick = () => { Library.settings.night = !Library.settings.night; preferences(); save(); };
-  const response = await fetch('/api/config');
-  if (!response.ok) throw new Error('无法读取问答配置。');
-  config = await response.json();
+  if (portable) config = { provider: 'extractive', retriever: 'browser' };
+  else {
+    const response = await fetch('/api/config');
+    if (!response.ok) throw new Error('无法读取问答配置。');
+    config = await response.json();
+  }
   const mode = config.provider === 'evidence'
     ? (config.retriever === 'fastapi' ? 'FastAPI 本机检索' : '本机原文检索')
     : config.provider === 'extractive' ? '本机智能体 · 原文抽取'
     : (config.provider === 'agentarts' ? 'AgentArts' : 'DeepSeek') + ' · 发送问题和已读片段';
-  $('#mode').textContent = mode;
+  $('#mode').textContent = portable ? '离线 · 本机摘录' : mode;
+  $('#guideMode').textContent = portable
+    ? '免安装版只在当前浏览器中检索和摘录，不联网。更换文件位置或浏览器前，可在书架的“管理”里导出阅读进度。'
+    : '当前模式为' + mode + '。可在书架的“管理”里备份阅读进度。';
   $('#ask').disabled = false;
 }
 
-init().catch(() => notify('阅读器加载不完整，请确认本地服务已启动后刷新。'));
+init().catch(() => notify(portable ? '打开失败，请用新版 Chrome 或 Edge 重新打开此文件。'
+  : '阅读器加载不完整，请确认本地服务已启动后刷新。'));
