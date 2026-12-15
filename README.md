@@ -29,7 +29,7 @@ npm start
 
 Windows 上可在仓库目录运行 `powershell -ExecutionPolicy Bypass -File .\start-agentarts.ps1`。脚本已填入当前发布的 AgentArts API 地址；若本机 `Downloads/credentials (1).csv` 存在，会读取其中的 IAM AK/SK，否则在终端隐蔽输入。密钥不会写进仓库。当前实例采用 IAM 入站认证，不能直接使用 DeepSeek API Key 作为调用凭据。首次运行前须确保 Python 可用，并将官方签名 SDK 放在 `.vendor/python/ApiGateway-python-sdk-2.0.7/`；模型调用可能产生费用。
 
-当前尚未提供可公开访问的阅读检索服务，因此 AgentArts 内的插件/工作流还不能反向调用本地电脑；现阶段是阅读器调用 AgentArts。模型输出仍需进一步做逐条事实核验，不能把提示词约束视为防剧透的绝对保证。
+当前尚未提供可由 AgentArts 访问且具备身份验证的阅读检索服务，因此 AgentArts 内的插件/工作流还不能反向调用本地电脑；现阶段是阅读器调用 AgentArts。成员 A 的配置记录、提示词、工具契约和验证清单见 [AGENTARTS.md](AGENTARTS.md)。模型输出仍需进一步做逐条事实核验，不能把提示词约束视为防剧透的绝对保证。
 
 ## Current reader API
 
@@ -43,4 +43,4 @@ The service binds to localhost only. Its session cookie is not a multi-user iden
 - `storyguard/backend/` 是成员 B 的独立 FastAPI 原型，已有段落权限过滤与测试，尚未接入主页。
 - `docs/` 与根目录原有文档记录团队分工和早期方案。
 
-运行 `npm test` 检查阅读进度与证据边界。后续任务包括：AgentArts 工具调用已读检索服务、服务端保存阅读进度、真实人物关系、完整实验数据和部署联调。
+运行 `npm test` 检查阅读进度与证据边界。当前本地 Node 服务已在进程内保存阅读进度，重启后会丢失；后续任务包括：AgentArts 工具调用具备身份验证的已读检索服务、持久化阅读进度、真实人物关系、完整实验数据和部署联调。
