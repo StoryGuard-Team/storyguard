@@ -1,10 +1,16 @@
 import json
+import io
+import os
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from agentarts_client import collect_answer
+import agentarts_client
 
 
 class AgentArtsResponseTest(unittest.TestCase):
@@ -34,6 +40,52 @@ class AgentArtsResponseTest(unittest.TestCase):
                 "status": {"code": 1, "desc": state}, "outputs": {}}}
             with self.assertRaises(RuntimeError):
                 collect_answer('data: {"event":"message","content":"草稿"}\n' + json.dumps(end), True)
+
+    def test_signed_request_preserves_body_for_bytes_and_string_sdks(self):
+        url = 'https://example.huaweicloud-agentarts.com/v1/invocations'
+        environment = {
+            'AGENTARTS_API_URL': url,
+            'HUAWEICLOUD_SDK_AK': 'test-ak',
+            'HUAWEICLOUD_SDK_SK': 'test-sk',
+        }
+
+        for kind in ('agent', 'workflow'):
+            for body_type in (str, bytes):
+                with self.subTest(kind=kind, body_type=body_type.__name__):
+                    payload = {'inputs': {'payload': '已读原文'}} if kind == 'workflow' else {'query': '已读原文'}
+                    expected_answer = json.dumps({'status': 'insufficient'}) if kind == 'workflow' else '测试回答'
+                    event = ({'event': 'workflow_finished', 'data': {
+                        'status': {'code': 1, 'desc': 'succeeded'},
+                        'outputs': {'user_fields': {'result': expected_answer}},
+                    }} if kind == 'workflow' else {'event': 'summary_response', 'content': expected_answer})
+                    response_body = ('data: ' + json.dumps(event, ensure_ascii=False)).encode('utf-8')
+
+                    def make_request(method, request_url, headers, body):
+                        parsed = urlparse(request_url)
+                        return SimpleNamespace(method=method, scheme=parsed.scheme, host=parsed.netloc,
+                                               uri=parsed.path, headers=headers, body=body)
+
+                    signature = Mock()
+                    if body_type is bytes:
+                        signature.Sign.side_effect = lambda request: setattr(request, 'body', request.body.encode('utf-8'))
+                    fake_sdk = SimpleNamespace(signer=SimpleNamespace(HttpRequest=make_request,
+                                                                    Signer=Mock(return_value=signature)))
+                    with patch.dict(sys.modules, {'apig_sdk': fake_sdk}), \
+                            patch.dict(os.environ, {**environment, 'AGENTARTS_KIND': kind}, clear=True), \
+                            patch('sys.stdin', io.StringIO(json.dumps(payload, ensure_ascii=False))), \
+                            patch('sys.stdout', new_callable=io.StringIO) as output, \
+                            patch.object(agentarts_client, 'build_opener') as opener:
+                        opener.return_value.open.return_value.__enter__.return_value.read.return_value = response_body
+                        agentarts_client.main()
+                        request = opener.return_value.open.call_args.args[0]
+                        self.assertIsInstance(request.data, bytes)
+                        signed_body = signature.Sign.call_args.args[0].body
+                        if isinstance(signed_body, str):
+                            signed_body = signed_body.encode('utf-8')
+                        self.assertEqual(request.data, signed_body)
+                        self.assertEqual(json.loads(request.data.decode('utf-8')), payload)
+                        self.assertEqual(json.loads(output.getvalue()), {'answer': expected_answer})
+                        signature.Sign.assert_called_once()
 
 
 if __name__ == '__main__':

@@ -84,7 +84,8 @@ def main():
     }
     req = signer.HttpRequest('POST', url, headers, body)
     sig.Sign(req)
-    request = Request(f'{req.scheme}://{req.host}{req.uri}', data=req.body.encode('utf-8'), headers=req.headers, method=req.method)
+    request_body = req.body.encode('utf-8') if isinstance(req.body, str) else req.body
+    request = Request(f'{req.scheme}://{req.host}{req.uri}', data=request_body, headers=req.headers, method=req.method)
     with build_opener(NoRedirect).open(request, timeout=60) as response:
         answer = collect_answer(response.read(4 * 1024 * 1024).decode('utf-8'), workflow)
     json.dump({'answer': answer}, sys.stdout, ensure_ascii=False)

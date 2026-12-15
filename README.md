@@ -58,7 +58,7 @@ npm.cmd start
 
 ## 参赛演示与智能体
 
-云端准备见 [AgentArts 导入与验收](agentarts/README.md)，内含工作流 YML、两个 Python 节点、提示词、Skill 压缩包和四组样例。云端迁移及模型运行仍待验证。
+云端准备见 [AgentArts 导入与验收](agentarts/README.md)，内含工作流 YML、两个 Python 节点、提示词、Skill 压缩包和四组样例。记录显示，团队已于 2026-12-15 在 AgentArts 导入并部署工作流，使用 DeepSeekChat 试运行了已读证据和越界证据两种情况。阅读器连接云端工作流的端到端流程仍待验证。
 
 安装上述 Python 和 Node 依赖后，运行 `npm.cmd run start:agent`。这个命令固定使用 FastAPI 检索和本机规则抽取，覆盖环境中的云模型选择。它会给出逐字答案或拒答，无需密钥。建议在新浏览器窗口使用全新站点数据演示。
 
@@ -66,7 +66,7 @@ npm.cmd start
 2. 读到第二章第 1 段，问“海水每小时退去多少米？”。展开第 2 段但暂不确认，再问也没有足够依据。
 3. 确认第 2 段，重复提问，核对“三米”及出处。点“本次回答依据”检查提交段数，收藏线索并回看第一章。第二章的回答、收藏和人物应同时隐藏。
 
-本机抽取适合文字吻合的数量和原句问题，不能处理通用推理。AgentArts 工作流中的模型步骤需在云上配置。本机和工作流共用 `agentarts/prepare.py` 和 `agentarts/verify.py`。
+本机抽取适合文字吻合的数量和原句问题，不能处理通用推理。AgentArts 工作流中的模型步骤在团队云端配置。本机和工作流共用 `agentarts/prepare.py` 和 `agentarts/verify.py`。
 
 ## 可选模型
 
