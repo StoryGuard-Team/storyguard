@@ -12,6 +12,7 @@ MEDIA = {
     "competition/StoryGuard-design.docx", "competition/StoryGuard-design.pdf"
 }
 REQUIRED = {"start-demo.cmd", "server.js", "app.js", "scripts/demo.js", "package-lock.json",
+            "StoryGuard.html", "reader-tools.js", "offline-answer.js", "scripts/build-portable.js",
             "agentarts/storyguard.yml", "agentarts/acceptance.html", "agentarts/storyguard-reader.zip",
             "agentarts/prepare.py", "agentarts/verify.py", "competition/evaluation.json",
             "competition/提交前核对.md", "competition/云端实机验收.md",
@@ -27,7 +28,7 @@ def include(name):
         raise ValueError("invalid path")
     if name in MEDIA | REQUIRED | {".gitignore", ".env.example"}:
         return True
-    if name in {"测试资料/2026-12-14/evidence.png", "测试资料/2026-12-14/mobile.png"}:
+    if name in {"测试资料/2026-12-14/evidence.png", "测试资料/2026-12-14/mobile.png", "测试资料/2026-12-15/portable.png"}:
         return True
     if any(v.startswith(".") or v in ("node_modules", "__pycache__") for v in p.parts):
         return False
@@ -45,14 +46,16 @@ def build():
         raise ValueError(f"Missing tracked deliverables: {missing}")
     OUTPUT.mkdir(exist_ok=True)
     digests = []
-    for filename, excluded in [("StoryGuard-source.zip", MEDIA), ("StoryGuard-ICT2.zip", set())]:
+    for filename, excluded in [("StoryGuard-source.zip", MEDIA), ("StoryGuard-ICT2.zip", set()),
+                               ("StoryGuard-Portable.zip", files.keys() - {"StoryGuard.html"})]:
         path = OUTPUT / filename
         with ZipFile(path, "w") as z:
             for name in sorted(files.keys() - excluded):
                 data = files[name]
                 if name.endswith(".cmd"):
                     data = data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
-                record = ZipInfo("StoryGuard/" + name, (2026, 12, 14, 0, 0, 0))
+                prefix = "" if filename == "StoryGuard-Portable.zip" else "StoryGuard/"
+                record = ZipInfo(prefix + name, (2026, 12, 15, 0, 0, 0))
                 record.create_system = 3
                 record.external_attr = 0o100644 << 16
                 z.writestr(record, data, compress_type=ZIP_DEFLATED)

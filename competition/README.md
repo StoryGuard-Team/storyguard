@@ -1,8 +1,10 @@
 # StoryGuard · 赛题二本地验收
 
+只体验阅读器时，请[下载免安装版](https://github.com/StoryGuard-Team/storyguard/raw/refs/heads/feature/reader-integration/competition/StoryGuard-Portable.zip)，解压后用 Chrome 或 Edge 打开 `StoryGuard.html`。它只在当前浏览器里处理文本，不需要任何服务端配置。完整包和源码包中也包含这个入口。
+
 先看[提交前核对、项目摘要与答辩准备](提交前核对.md)。
 
-在 Git 仓库根目录运行 `python scripts/package_submission.py` 可从 HEAD 重建 `dist/StoryGuard-ICT2.zip` 与 `dist/StoryGuard-source.zip`。前者含源码、智能体资产、视频和设计方案。后者为独立源码，方案和视频需另取。解压后直接打开 `StoryGuard` 文件夹。打包脚本只读取已提交文件，排除既有交付压缩包、本机环境、依赖目录和历史请求样本。
+在 Git 仓库根目录运行 `python scripts/package_submission.py` 可从 HEAD 重建 `dist/StoryGuard-ICT2.zip`、`dist/StoryGuard-source.zip` 与 `dist/StoryGuard-Portable.zip`。整包包含源码、智能体资产、视频和设计方案。源码包不含方案和视频。免安装包只含一个自带 PDF 组件的网页文件。打包脚本只读取已提交文件，排除既有交付压缩包、本机环境、依赖目录和历史请求样本。
 
 [设计方案 DOCX](StoryGuard-design.docx) · [设计方案 PDF](StoryGuard-design.pdf) · [本机演示 MP4](StoryGuard-demo.mp4) · [中文字幕 SRT](StoryGuard-demo.srt) · [离线验收页面](../agentarts/acceptance.html)
 

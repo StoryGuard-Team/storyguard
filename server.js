@@ -6,6 +6,7 @@ const { lookup, answer } = require('./providers');
 
 const files = new Map([
   ['/', 'index.html'], ['/index.html', 'index.html'], ['/styles.css', 'styles.css'],
+  ['/reader-tools.js', 'reader-tools.js'],
   ['/app.js', 'app.js'], ['/reader.js', 'reader.js'], ['/library.js', 'library.js'], ['/coast.svg', 'coast.svg'],
   ['/pdf.mjs', 'node_modules/pdfjs-dist/build/pdf.min.mjs'],
   ['/pdf.worker.mjs', 'node_modules/pdfjs-dist/build/pdf.worker.min.mjs']
