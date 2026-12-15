@@ -14,7 +14,10 @@ MEDIA = {
 REQUIRED = {"start-demo.cmd", "server.js", "app.js", "scripts/demo.js", "package-lock.json",
             "agentarts/storyguard.yml", "agentarts/acceptance.html", "agentarts/storyguard-reader.zip",
             "agentarts/prepare.py", "agentarts/verify.py", "competition/evaluation.json",
-            "competition/提交前核对.md", "storyguard/backend/main.py", "示例小说.txt"}
+            "competition/提交前核对.md", "competition/云端实机验收.md",
+            "competition/live-unread.png", "competition/live-answered.png",
+            "competition/live-answered-proof.png", "competition/live-rewind.png",
+            "storyguard/backend/main.py", "示例小说.txt"}
 ALLOWED = {".js", ".html", ".md", ".json", ".css", ".txt", ".svg", ".yml", ".py"}
 
 

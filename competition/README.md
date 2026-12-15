@@ -6,7 +6,7 @@
 
 [设计方案 DOCX](StoryGuard-design.docx) · [设计方案 PDF](StoryGuard-design.pdf) · [本机演示 MP4](StoryGuard-demo.mp4) · [中文字幕 SRT](StoryGuard-demo.srt) · [离线验收页面](../agentarts/acceptance.html)
 
-视频为 2 分 32 秒的本机操作演示，使用 Chrome 实际操作画面和中文合成旁白。工作流部分展示设计，未使用云端运行截图。已有 Windows、Node 和 Python 时可双击源码里的 `start-demo.cmd`，无需调整 PowerShell 执行策略。
+视频为 2 分 32 秒的本机操作演示，使用 Chrome 实际操作画面和中文合成旁白。工作流部分展示设计；[云端实机验收记录与截图](云端实机验收.md)单独提供。已有 Windows、Node 和 Python 时可双击源码里的 `start-demo.cmd`，无需调整 PowerShell 执行策略。
 
 运行 `npm.cmd run start:agent`，打开 http://localhost:3000 。首次运行请先安装[主项目依赖](../README.md)。[AgentArts 工作流](../agentarts/README.md)包含导入步骤和四个调试输入。
 
