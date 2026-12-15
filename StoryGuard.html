@@ -196,6 +196,8 @@ textarea::placeholder { color: var(--muted); }
 #jumpForm { display: flex; gap: 8px; align-items: center; margin: 0 0 10px; }
 #jumpForm button { flex-shrink: 0; }
 #jumpNumber { padding: 5px 10px; }
+#gapNotice { margin-top: 20px; background: var(--tint); color: var(--muted); border-radius: 8px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+#catchUp { font-weight: 600; }
 #findInput { margin: 16px 0 8px; }
 #findStatus { font-size: 13px; color: var(--muted); }
 #focusMode { font: 13px "Microsoft YaHei",sans-serif; color: var(--green); padding: 0 10px; }
@@ -246,7 +248,7 @@ dialog .danger { color: #b64936; }
       <button id="night" class="icon" aria-label="切换夜间模式" title="切换夜间模式">
         <svg viewBox="0 0 24 24"><path d="M20.5 14A9 9 0 0 1 10 3.5a9 9 0 1 0 10.5 10.5Z"/></svg>
       </button>
-      <button id="importBtn" class="primary" disabled><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5"/></svg>导入书籍</button>
+      <button id="importBtn" title="选择文件，或将 TXT、文字版 PDF 拖入窗口" class="primary" disabled><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5"/></svg>导入书籍</button>
       <input id="fileInput" type="file" accept=".txt,.pdf,text/plain,application/pdf" hidden>
     </div>
   </header>
@@ -289,6 +291,10 @@ dialog .danger { color: #b64936; }
       <div class="scene">
         <p id="chapterLabel"></p>
         <h2 id="chapterTitle"></h2>
+      </div>
+      <div id="gapNotice" hidden>
+        <span>已经在别处读过前面几章？</span>
+        <button id="catchUp" class="text-action"></button>
       </div>
       <article id="chapterText"></article>
       <div class="progress-controls">
@@ -1207,6 +1213,14 @@ function bindTools() {
   bindShelf();
   $('#openGuide').onclick = () => $('#guide').showModal();
   $('#resume').onclick = $('#returnToRead').onclick = resumeReading;
+  $('#catchUp').onclick = () => {
+    const book = Library.book;
+    if (book.current <= book.readThrough) return;
+    if (!confirm(`确认已读完前 ${book.current} 章？这些章节将全部纳入搜索与问答，本章仍为未读。`)) return;
+    book.readThrough = book.current;
+    book.partial = 0;
+    render();
+  };
   $('#jumpForm').onsubmit = e => {
     e.preventDefault();
     go(Number($('#jumpNumber').value) - 1);
@@ -1389,8 +1403,10 @@ function render() {
   $('#jumpNumber').value = '';
   const endpoint = Math.min(b.readThrough, b.chapters.length - 1);
   const gap = index > b.readThrough;
+  $('#gapNotice').hidden = !gap;
+  $('#catchUp').textContent = `补记前 ${index} 章已读`;
   $('#resume').hidden = endpoint === index && !b.partial;
-  $('#resume').textContent = `继续阅读 · 第 ${endpoint + 1} 章${b.partial ? ' ' + b.partial + ' 段' : ''} →`;
+  $('#resume').textContent = `继续阅读 · 第 ${endpoint + 1} 章${b.partial ? '第 ' + b.partial + ' 段' : ''} →`;
   $('#returnToRead').hidden = endpoint === index;
   $('#returnToRead').textContent = gap ? `返回第 ${endpoint + 1} 章确认进度 →` : `回到阅读进度 · 第 ${endpoint + 1} 章 →`;
   const limitSelect = $('#paragraphLimit');
@@ -1428,7 +1444,7 @@ function render() {
   $('#next').disabled = index === b.chapters.length - 1;
   $('#markRead').disabled = shield || index !== b.readThrough;
   $('#markRead').textContent = index < b.readThrough ? '✓ 本章已读完' : '标记本章已读';
-  $('#markHint').textContent = index > b.readThrough ? `请先按顺序读完第 ${b.readThrough + 1} 章。`
+  $('#markHint').textContent = index > b.readThrough ? `还有未确认的章节。可在本章开头补记进度，或回到第 ${b.readThrough + 1} 章。`
     : index < b.readThrough ? '回看时，回答范围会随当前章节收紧。' : '点击段号标记读到这里，翻页不会自动增加进度。';
   if (shield && index === b.readThrough) $('#markHint').textContent = '逐段展开并确认已读，其他段落保持隐藏。';
   renderNavigation();

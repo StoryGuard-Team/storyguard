@@ -127,8 +127,10 @@ function render() {
   $('#jumpNumber').value = '';
   const endpoint = Math.min(b.readThrough, b.chapters.length - 1);
   const gap = index > b.readThrough;
+  $('#gapNotice').hidden = !gap;
+  $('#catchUp').textContent = `补记前 ${index} 章已读`;
   $('#resume').hidden = endpoint === index && !b.partial;
-  $('#resume').textContent = `继续阅读 · 第 ${endpoint + 1} 章${b.partial ? ' ' + b.partial + ' 段' : ''} →`;
+  $('#resume').textContent = `继续阅读 · 第 ${endpoint + 1} 章${b.partial ? '第 ' + b.partial + ' 段' : ''} →`;
   $('#returnToRead').hidden = endpoint === index;
   $('#returnToRead').textContent = gap ? `返回第 ${endpoint + 1} 章确认进度 →` : `回到阅读进度 · 第 ${endpoint + 1} 章 →`;
   const limitSelect = $('#paragraphLimit');
@@ -166,7 +168,7 @@ function render() {
   $('#next').disabled = index === b.chapters.length - 1;
   $('#markRead').disabled = shield || index !== b.readThrough;
   $('#markRead').textContent = index < b.readThrough ? '✓ 本章已读完' : '标记本章已读';
-  $('#markHint').textContent = index > b.readThrough ? `请先按顺序读完第 ${b.readThrough + 1} 章。`
+  $('#markHint').textContent = index > b.readThrough ? `还有未确认的章节。可在本章开头补记进度，或回到第 ${b.readThrough + 1} 章。`
     : index < b.readThrough ? '回看时，回答范围会随当前章节收紧。' : '点击段号标记读到这里，翻页不会自动增加进度。';
   if (shield && index === b.readThrough) $('#markHint').textContent = '逐段展开并确认已读，其他段落保持隐藏。';
   renderNavigation();

@@ -1,10 +1,17 @@
 # StoryGuard · 防剧透阅读器
 
-导入一本 TXT 或带文本层的 PDF，按章、段标记读到的位置，再提问。StoryGuard 默认只在本机检索已读原文。点击引用可回到对应段落，未命中时显示证据不足。
+**[下载 StoryGuard 免安装版 ZIP](https://github.com/StoryGuard-Team/storyguard/raw/refs/heads/feature/reader-integration/competition/StoryGuard-Portable.zip)**　解压后双击唯一的 `StoryGuard.html`，用新版 Edge 或 Chrome 打开。无需 Node、Python、密钥或本地服务器。拿到整个项目的用户直接打开根目录的同名文件即可。
 
-![StoryGuard 按段检索并定位已读原文](测试资料/2026-12-14/evidence.png)
+1. 先试读内置的《雾中灯塔》，或把 TXT、带文本层的 PDF 拖入窗口。点击左上角书名切换书籍。
+2. 点击段落旁的数字，或点“标记本章已读”。在其他地方读过前文时，可从目录跳章并明确确认“补记前几章已读”。只翻页不会自动确认。
+3. 点击示例问题，或在“搜已读”查找关键词。点击引用定位原句，退回前文时，后面的答案和线索会隐藏。
+4. 桌面上用 ← → 翻章，Ctrl + K 搜索，Esc 退出专注。点右上角问号可查看帮助。
 
-## 快速启动
+免安装版使用浏览器本地规则摘录原文，适合字面匹配的问题，无法做通用推理。它和本机服务版、不同浏览器之间不会自动同步。更换设备、移动 HTML 文件或清理浏览器数据前，请在“我的书架 → 管理”中**导出进度**。在新位置导入同一份书籍，再恢复 JSON。备份不含书籍正文，请保留原文件。
+
+![免安装版按段检索并定位已读原文](测试资料/2026-12-15/portable.png)
+
+## 本地服务与参赛演示
 
 **参赛演示**　[作品说明与实测](competition/README.md) · [AgentArts 导入与验收](agentarts/README.md)。Windows 已安装 Node.js 和 Python 3.9+ 时，解压后双击 `start-demo.cmd` 即可启动本机摘录版，随后打开 http://localhost:3000 。这个入口使用 Node 检索和 Python 规则，示例书与 TXT 无需下载依赖。完整演示视频使用下文的 FastAPI 版 `npm.cmd run start:agent`。
 
@@ -85,7 +92,7 @@ AgentArts 沿用队友的 IAM 调用方式。按[签名 SDK 说明](https://supp
 
 ## 验证与协作
 
-安装 Node、Python 依赖后，运行 `npm run check`（Windows PowerShell 用 `npm.cmd run check`）可以一次检查 Python、Node、HTTP 以及 Node 检索、FastAPI 检索、本机智能体三种浏览器流程。也可以逐项执行。
+安装 Node、Python 依赖后，运行 `npm run check`（Windows PowerShell 用 `npm.cmd run check`）可以一次检查 Python、Node、HTTP、离线验收页面、单文件版及三种服务端浏览器流程。单独运行 `npm.cmd run build:portable` 可从锁定版本的 PDF.js 和当前前端源码重新生成 `StoryGuard.html`。前端变更后应重建并运行 `npm.cmd run test:portable`。也可以逐项执行。
 
 ```powershell
 npm.cmd test

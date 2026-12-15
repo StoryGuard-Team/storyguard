@@ -1,5 +1,11 @@
 # StoryGuard 阅读进度与问答接口
 
+## 单文件入口
+
+`scripts/build-portable.js` 将阅读器界面、`reader.js`、`library.js`、`reader-tools.js` 和 `offline-answer.js` 与锁定的 PDF.js 及许可证打入 `StoryGuard.html`。PDF 模块只在导入 PDF 时在本机解压。单文件页面不请求 `/api/config` 或 `/api/analyze`，其内容安全策略禁止网络连接。`OfflineAnswer.analyze` 对已裁剪的输入复查范围、匹配原句、检查不确定或相互冲突的数量，再由页面复查引文。规则摘录不代替真实语义模型。
+
+“搜已读”在浏览器内遍历已确认的原文，每次显示至多 20 段。翻页、换书、撤回和恢复会清除旧的搜索结果及待执行的检索。补记前文需要单独确认，仅扩展到前一章末尾。进度备份用内容摘要核对书籍，只保存章段坐标、阅读位置与线索位置，恢复前要求用户确认。
+
 ## 一次提问经过哪些模块
 
 ```text

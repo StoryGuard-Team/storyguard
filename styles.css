@@ -188,6 +188,8 @@ textarea::placeholder { color: var(--muted); }
 #jumpForm { display: flex; gap: 8px; align-items: center; margin: 0 0 10px; }
 #jumpForm button { flex-shrink: 0; }
 #jumpNumber { padding: 5px 10px; }
+#gapNotice { margin-top: 20px; background: var(--tint); color: var(--muted); border-radius: 8px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+#catchUp { font-weight: 600; }
 #findInput { margin: 16px 0 8px; }
 #findStatus { font-size: 13px; color: var(--muted); }
 #focusMode { font: 13px "Microsoft YaHei",sans-serif; color: var(--green); padding: 0 10px; }

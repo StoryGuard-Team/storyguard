@@ -26,7 +26,7 @@
       <button id="night" class="icon" aria-label="切换夜间模式" title="切换夜间模式">
         <svg viewBox="0 0 24 24"><path d="M20.5 14A9 9 0 0 1 10 3.5a9 9 0 1 0 10.5 10.5Z"/></svg>
       </button>
-      <button id="importBtn" class="primary" disabled><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5"/></svg>导入书籍</button>
+      <button id="importBtn" title="选择文件，或将 TXT、文字版 PDF 拖入窗口" class="primary" disabled><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5"/></svg>导入书籍</button>
       <input id="fileInput" type="file" accept=".txt,.pdf,text/plain,application/pdf" hidden>
     </div>
   </header>
@@ -69,6 +69,10 @@
       <div class="scene">
         <p id="chapterLabel"></p>
         <h2 id="chapterTitle"></h2>
+      </div>
+      <div id="gapNotice" hidden>
+        <span>已经在别处读过前面几章？</span>
+        <button id="catchUp" class="text-action"></button>
       </div>
       <article id="chapterText"></article>
       <div class="progress-controls">

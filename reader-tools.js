@@ -178,6 +178,14 @@ function bindTools() {
   bindShelf();
   $('#openGuide').onclick = () => $('#guide').showModal();
   $('#resume').onclick = $('#returnToRead').onclick = resumeReading;
+  $('#catchUp').onclick = () => {
+    const book = Library.book;
+    if (book.current <= book.readThrough) return;
+    if (!confirm(`确认已读完前 ${book.current} 章？这些章节将全部纳入搜索与问答，本章仍为未读。`)) return;
+    book.readThrough = book.current;
+    book.partial = 0;
+    render();
+  };
   $('#jumpForm').onsubmit = e => {
     e.preventDefault();
     go(Number($('#jumpNumber').value) - 1);

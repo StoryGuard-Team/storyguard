@@ -86,6 +86,15 @@ test('standalone reader works from a single file offline, with search, backup, T
   await $('#jumpNumber').press('Enter');
   assert.equal(await text('#chapterNumber'), '12 / 16');
   assert.match(await text('#scope'), /尚未确认/);
+  await click('#catchUp');
+  assert.match(await text('#scope'), /第 11 章/);
+  assert.equal(await $('#paragraphLimit').inputValue(), '0');
+  await click('#prev');
+  await $('#paragraphLimit').selectOption('0');
+  await $('#jumpNumber').fill('1');
+  await $('#jumpNumber').press('Enter');
+  await $('#paragraphLimit').selectOption('0');
+  await click('#next');
   await click('#returnToRead');
   await click('#markRead');
   await p.reload();
