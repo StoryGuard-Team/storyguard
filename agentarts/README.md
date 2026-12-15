@@ -1,6 +1,6 @@
 # StoryGuard 在 AgentArts 的导入与验收
 
-首选 [storyguard.yml](storyguard.yml)。这是面向 **工作流 → 导入 Dify DSL 文件** 的 Dify 0.6.0 文本。已在本机检查结构、连线、节点源代码和样例。2026-12-15 已在团队 AgentArts 租户导入并用 DeepSeekChat 试运行：已读证据返回带原文引用的 `answered`，越界证据返回 `insufficient`。工作流仍为“开发中”，尚未提交版本、部署或联调阅读器。接口地址和费用仍须部署时核实。
+首选 [storyguard.yml](storyguard.yml)。这是面向 **工作流 → 导入 Dify DSL 文件** 的 Dify 0.6.0 文本。已在本机检查结构、连线、节点源代码和样例。2026-12-15 已在团队 AgentArts 租户导入并用 DeepSeekChat 试运行：已读证据返回带原文引用的 `answered`，越界证据返回 `insufficient`。版本 `v20261215114147` 已提交并部署，API 渠道显示“已发布”。部署使用 IAM 认证，日志、指标和调用链均关闭。尚未完成阅读器端到端联调；部署和调用可能产生云费用。
 
 云端验证时发现代码沙箱未提供内置 `RecursionError`，因此两个代码节点的异常处理已移除此类型；当前 YAML 和验收页面与修正后的 Python 源码同步。云端工作流仅核对传入的阅读进度与证据，调用方若伪造两者，工作流无法独立确认真实阅读进度；阅读器端仍需提供可信的进度和检索结果。越界输入仍会经过模型节点，可能产生调用消耗，最终输出由核对节点限制为 `insufficient`。
 
@@ -40,7 +40,7 @@
 
 ## 连接阅读器
 
-发布和调用可能产生云费用。仅在团队授权环境中操作。将官方签名 SDK 安装到阅读器实际使用的 Python 环境，或按[根目录说明](../README.md)放入本地 `.vendor`。在终端安全注入 `AGENTARTS_API_URL`、`HUAWEICLOUD_SDK_AK`、`HUAWEICLOUD_SDK_SK`，禁止提交值。当前客户端接受 HTTPS、主机后缀 `.huaweicloud-agentarts.com`、路径以 `/invocations` 结束的地址。签名区域按部署页设置 `AGENTARTS_REGION`。
+发布和调用可能产生云费用。仅在团队授权环境中操作。将官方签名 SDK 安装到阅读器实际使用的 Python 环境，或按[根目录说明](../README.md)放入本地 `.vendor`。在终端安全注入 `AGENTARTS_API_URL`、`HUAWEICLOUD_SDK_AK`、`HUAWEICLOUD_SDK_SK`，禁止提交值。已发布工作流的调用地址为 `https://defaultgw-hbrdgzbzhe.cn-southwest-2.huaweicloud-agentarts.com/runtimes/agent-arts-de1c6877e6d34b058ebb9a15790e0988/invocations`。签名区域为 `cn-southwest-2`。
 
 ```powershell
 $env:MODEL_PROVIDER = 'agentarts'
