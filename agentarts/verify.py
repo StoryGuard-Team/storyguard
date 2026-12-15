@@ -48,6 +48,6 @@ def verify(context, candidate):
 def main(args: dict) -> dict:
     try:
         result = verify(args["context"], args["candidate"])
-    except (ValueError, KeyError, TypeError, RecursionError):
+    except (ValueError, KeyError, TypeError):
         result = {"status": "insufficient"}
     return {"result": json.dumps(result, ensure_ascii=False, separators=(",", ":"))}

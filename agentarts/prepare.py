@@ -30,6 +30,6 @@ def main(args: dict) -> dict:
             seen.add(key)
             clean.append({"chapter": key[0], "paragraph": key[1], "text": text})
         safe = {"question": question.strip(), "evidence": clean}
-    except (ValueError, KeyError, TypeError, RecursionError):
+    except (ValueError, KeyError, TypeError):
         safe = {"question": "", "evidence": []}
     return {"context": json.dumps(safe, ensure_ascii=False, separators=(",", ":"))}
